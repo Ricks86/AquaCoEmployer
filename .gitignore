@@ -21,15 +21,15 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# Configuraciones locales de IDE
-.idea/workspace.xml
-.idea/shelf/
-.idea/tasks.xml
-.idea/dictionaries
+# Configuraciones locales de IDEs (IntelliJ, VS Code)
+.idea/
+.vscode/
 *.iws
 *.iml
-.vscode/
 .DS_Store
+
+# Accesos directos locales de escritorio (rutas absolutas)
+*.desktop
 
 # Carpeta de respaldo temporal
 sobrante/
