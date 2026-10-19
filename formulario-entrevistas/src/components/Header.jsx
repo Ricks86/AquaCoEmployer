@@ -1,11 +1,24 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { Waves, Globe, RefreshCw } from 'lucide-react';
+import { useApp } from '../context/AppContext';
 
-const Header = ({ backendStatus, onRefreshBackend, onOpenPortal }) => {
+/**
+ * COMPONENTE: Header.jsx
+ * 
+ * Barra superior de la aplicación:
+ * 1. Logotipo corporativo con enlace al inicio (Link to="/").
+ * 2. Indicador interactivo del estado de conexión con el Backend (Spring Boot + Oracle).
+ * 3. Enlace directo al Portal Público de Postulaciones (Link to="/postular").
+ * 4. Identidad del evaluador/psicólogo que ha iniciado sesión.
+ */
+const Header = () => {
+  const { backendStatus, fetchBackendData } = useApp();
+
   return (
     <header className="h-14 bg-[#0b1329] text-white flex items-center justify-between px-5 border-b border-slate-800 shrink-0">
-      {/* Brand Title */}
-      <div className="flex items-center gap-3">
+      {/* 1. Logotipo y Título */}
+      <Link to="/" className="flex items-center gap-3 hover:opacity-95 transition-opacity">
         <div className="bg-white w-8 h-8 rounded-md flex items-center justify-center shadow-sm">
           <Waves className="w-5 h-5 text-teal-600" />
         </div>
@@ -15,15 +28,15 @@ const Header = ({ backendStatus, onRefreshBackend, onOpenPortal }) => {
           </span>
           <span className="text-[10px] text-slate-400">EvalPsico Laboral</span>
         </div>
-      </div>
+      </Link>
 
-      {/* Right Controls */}
+      {/* 2. Controles de la derecha */}
       <div className="flex items-center gap-4">
-        {/* Connection status badge */}
+        {/* Botón / Indicador de estado del backend */}
         <button
           type="button"
-          onClick={onRefreshBackend}
-          title="Haz clic para comprobar conexión con Backend"
+          onClick={fetchBackendData}
+          title="Haz clic para volver a comprobar la conexión con el Backend"
           className={`flex items-center gap-2 text-xs font-semibold px-3 py-1.5 rounded-full border transition-all cursor-pointer ${
             backendStatus.connected
               ? 'bg-emerald-950/40 text-emerald-300 border-emerald-500/40 hover:bg-emerald-900/50'
@@ -40,22 +53,21 @@ const Header = ({ backendStatus, onRefreshBackend, onOpenPortal }) => {
                 ? 'bg-slate-400'
                 : 'bg-amber-400'
             }`}
-          ></span>
+          />
           <span>{backendStatus.message}</span>
           <RefreshCw className={`w-3 h-3 ml-0.5 text-slate-400 ${backendStatus.checking ? 'animate-spin' : ''}`} />
         </button>
 
-        {/* Portal Público Button */}
-        <button
-          type="button"
-          onClick={onOpenPortal}
+        {/* Acceso rápido a la vista pública de postulantes */}
+        <Link
+          to="/postular"
           className="bg-white/10 text-slate-200 hover:bg-white/20 hover:text-white border border-white/20 px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
         >
           <Globe className="w-3.5 h-3.5" />
           <span>Portal Público</span>
-        </button>
+        </Link>
 
-        {/* User Badge */}
+        {/* Perfil del evaluador en sesión */}
         <div className="flex items-center gap-2 pl-2 border-l border-slate-700">
           <div className="text-right text-[11px] hidden sm:block">
             <span className="font-semibold block text-slate-100">Psic. Valeria Lagos</span>

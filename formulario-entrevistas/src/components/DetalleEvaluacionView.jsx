@@ -1,60 +1,87 @@
 import React, { useState, useEffect } from 'react';
+import { useParams, Link } from 'react-router-dom';
 import { ArrowLeft, UserCheck, ClipboardCheck, Download, Save } from 'lucide-react';
 import StatusBadge from './StatusBadge';
+import { useApp } from '../context/AppContext';
 
-const DetalleEvaluacionView = ({
-  solicitud,
-  postulante,
-  onNavigate,
-  onSaveEvaluacion,
-  onDescargarCv,
-}) => {
-  const [estado, setEstado] = useState(solicitud?.estado || 'Pendiente');
-  const [fechaEval, setFechaEval] = useState(
-    solicitud?.fechaEvaluacion || new Date().toISOString().split('T')[0]
-  );
-  const [comentarios, setComentarios] = useState(solicitud?.comentarios || '');
-  const [criterioCompetencias, setCriterioCompetencias] = useState(
-    !!solicitud?.criterioCompetencias
-  );
-  const [criterioZulliger, setCriterioZulliger] = useState(!!solicitud?.criterioZulliger);
-  const [criterioReferencias, setCriterioReferencias] = useState(
-    !!solicitud?.criterioReferencias
-  );
-  const [criterioFitCultural, setCriterioFitCultural] = useState(
-    !!solicitud?.criterioFitCultural
-  );
+/**
+ * VISTA: DetalleEvaluacionView.jsx
+ * 
+ * Ficha técnica y registro de evaluación psicológica:
+ * 1. useParams(): Obtiene el parámetro dinámico ':id' de la URL (/solicitudes/:id).
+ * 2. useEffect(): Sincroniza los campos del formulario con la solicitud encontrada en el contexto.
+ * 3. Permite actualizar el dictamen de aptitud (estado), notas y checklist de evaluación en Oracle DB.
+ */
+const DetalleEvaluacionView = () => {
+  // 1. Extraer el parámetro :id de la URL
+  const { id } = useParams();
 
+  const {
+    solicitudes,
+    postulantes,
+    handleSaveEvaluacion,
+    handleDescargarCv,
+    setSelectedSolicitudId,
+  } = useApp();
+
+  // Buscar la solicitud correspondiente según el id numérico o con prefijo "SOL-"
+  const solicitud = solicitudes.find(
+    (s) =>
+      String(s.id) === String(id) ||
+      `SOL-${s.id}` === String(id) ||
+      String(s.id) === `SOL-${id}`
+  ) || (solicitudes.length > 0 ? solicitudes[0] : null);
+
+  // Buscar los datos completos del postulante asociado
+  const postulante = solicitud
+    ? postulantes.find((p) => String(p.id) === String(solicitud.postulanteId))
+    : null;
+
+  // Estados locales del formulario de evaluación
+  const [estado, setEstado] = useState('Pendiente');
+  const [fechaEval, setFechaEval] = useState(new Date().toISOString().split('T')[0]);
+  const [comentarios, setComentarios] = useState('');
+  const [criterioCompetencias, setCriterioCompetencias] = useState(false);
+  const [criterioZulliger, setCriterioZulliger] = useState(false);
+  const [criterioReferencias, setCriterioReferencias] = useState(false);
+  const [criterioFitCultural, setCriterioFitCultural] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+
+  // Cada vez que cambia la solicitud seleccionada, rellenamos el formulario con sus datos actuales
   useEffect(() => {
     if (solicitud) {
+      setSelectedSolicitudId(solicitud.id);
       setEstado(solicitud.estado || 'Pendiente');
       setFechaEval(solicitud.fechaEvaluacion || new Date().toISOString().split('T')[0]);
       setComentarios(solicitud.comentarios || '');
-      setCriterioCompetencias(!!solicitud.criterioCompetencias);
-      setCriterioZulliger(!!solicitud.criterioZulliger);
-      setCriterioReferencias(!!solicitud.criterioReferencias);
-      setCriterioFitCultural(!!solicitud.criterioFitCultural);
+      setCriterioCompetencias(Boolean(solicitud.criterioCompetencias));
+      setCriterioZulliger(Boolean(solicitud.criterioZulliger));
+      setCriterioReferencias(Boolean(solicitud.criterioReferencias));
+      setCriterioFitCultural(Boolean(solicitud.criterioFitCultural));
     }
-  }, [solicitud]);
+  }, [solicitud, setSelectedSolicitudId]);
 
+  // Si no se encuentra la solicitud, mostramos un mensaje amigable
   if (!solicitud) {
     return (
       <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-slate-500">
-        <p>No hay ninguna solicitud seleccionada.</p>
-        <button
-          type="button"
-          onClick={() => onNavigate('listado')}
-          className="mt-3 text-xs text-teal-600 font-bold hover:underline"
+        <p className="font-semibold text-slate-700">No se encontró la solicitud con ID: {id || 'no especificado'}</p>
+        <Link
+          to="/solicitudes"
+          className="mt-3 inline-block text-xs text-teal-600 font-bold hover:underline"
         >
-          Volver al listado
-        </button>
+          ← Volver al listado de solicitudes
+        </Link>
       </div>
     );
   }
 
-  const handleFormSubmit = (e) => {
+  // Guardar cambios en el backend
+  const handleFormSubmit = async (e) => {
     e.preventDefault();
-    onSaveEvaluacion(solicitud.id, {
+    setIsSaving(true);
+
+    await handleSaveEvaluacion(solicitud.id, {
       estado,
       fechaEvaluacion: fechaEval,
       comentarios,
@@ -63,26 +90,35 @@ const DetalleEvaluacionView = ({
       criterioReferencias,
       criterioFitCultural,
     });
+
+    setIsSaving(false);
   };
 
-  const candNombre = solicitud.nombre || postulante?.nombre || 'Candidato';
-  const candEmail = postulante?.email || solicitud.email || '-';
-  const candTel = postulante?.tel || solicitud.tel || '-';
-  const candCv = solicitud.cv || postulante?.cv || 'CV.pdf';
+  const nombreCandidato = solicitud.nombre || postulante?.nombre || 'Candidato';
+  const emailCandidato = postulante?.email || solicitud.email || '-';
+  const telCandidato = postulante?.tel || solicitud.tel || '-';
+  const nombreCv = solicitud.cv || postulante?.cv || 'CV.pdf';
+
+  // Configuración de los 4 criterios de evaluación psicológica
+  const criteriosChecklist = [
+    { id: 'comp', label: 'Entrevista por Competencias', valor: criterioCompetencias, setValor: setCriterioCompetencias },
+    { id: 'zull', label: 'Test de Zulliger / Lüscher', valor: criterioZulliger, setValor: setCriterioZulliger },
+    { id: 'ref', label: 'Verificación Referencias', valor: criterioReferencias, setValor: setCriterioReferencias },
+    { id: 'fit', label: 'Fit Cultural AquaChile', valor: criterioFitCultural, setValor: setCriterioFitCultural },
+  ];
 
   return (
     <div className="space-y-4">
       {/* Botón Volver */}
-      <button
-        type="button"
-        onClick={() => onNavigate('listado')}
+      <Link
+        to="/solicitudes"
         className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
       >
         <ArrowLeft className="w-3.5 h-3.5" />
         <span>Volver a Solicitudes</span>
-      </button>
+      </Link>
 
-      {/* Header Info */}
+      {/* Encabezado con ID y Estado actual */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 flex-wrap">
           <h1 className="text-xl font-bold text-slate-900">Detalle y Registro de Evaluación</h1>
@@ -93,12 +129,12 @@ const DetalleEvaluacionView = ({
         </div>
       </div>
       <p className="text-xs text-slate-500">
-        Ficha técnica y emisión del informe de aptitud psicolaboral.
+        Ficha técnica y dictamen del informe de aptitud psicolaboral.
       </p>
 
-      {/* Grid 2 Columnas */}
+      {/* Grilla de 2 Columnas */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
-        {/* Tarjeta Izquierda: Ficha del Candidato */}
+        {/* COLUMNA IZQUIERDA: Ficha del Candidato */}
         <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs">
           <div className="flex items-center gap-2 mb-4 font-bold text-sm text-slate-900">
             <UserCheck className="w-4 h-4 text-teal-600" />
@@ -110,7 +146,7 @@ const DetalleEvaluacionView = ({
               <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">
                 CANDIDATO
               </div>
-              <div className="font-bold text-base text-slate-900">{candNombre}</div>
+              <div className="font-bold text-base text-slate-900">{nombreCandidato}</div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -118,13 +154,13 @@ const DetalleEvaluacionView = ({
                 <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">
                   CORREO
                 </div>
-                <div className="text-slate-800">{candEmail}</div>
+                <div className="text-slate-800">{emailCandidato}</div>
               </div>
               <div>
                 <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">
                   TELÉFONO
                 </div>
-                <div className="text-slate-800">{candTel}</div>
+                <div className="text-slate-800">{telCandidato}</div>
               </div>
             </div>
 
@@ -159,6 +195,7 @@ const DetalleEvaluacionView = ({
               </div>
             </div>
 
+            {/* Observaciones iniciales */}
             <div>
               <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
                 OBSERVACIONES DE INGRESO
@@ -166,33 +203,34 @@ const DetalleEvaluacionView = ({
               <div className="bg-slate-50 border border-slate-100 p-2.5 rounded-md text-[11px] text-slate-600 italic">
                 {solicitud.comentarios ||
                   solicitud.observaciones ||
-                  'Requerimiento de la Subgerencia de Transformación Digital.'}
+                  'Requerimiento ingresado por el área solicitante.'}
               </div>
             </div>
 
+            {/* Botón Descargar CV */}
             <button
               type="button"
-              onClick={() => onDescargarCv(solicitud.postulanteId, candCv)}
+              onClick={() => handleDescargarCv(solicitud.postulanteId)}
               className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 border border-slate-300 rounded-md text-slate-700 font-semibold text-xs transition-colors cursor-pointer mt-2"
             >
               <Download className="w-3.5 h-3.5 text-slate-500" />
-              <span>Descargar {candCv}</span>
+              <span>Descargar {nombreCv}</span>
             </button>
           </div>
         </div>
 
-        {/* Tarjeta Derecha: Registro Psicolaboral y Dictamen */}
+        {/* COLUMNA DERECHA: Registro Psicolaboral y Dictamen */}
         <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs">
           <div className="flex items-center gap-2 mb-1 font-bold text-sm text-slate-900">
             <ClipboardCheck className="w-4 h-4 text-sky-600" />
             <span>Registro Psicolaboral y Dictamen</span>
           </div>
           <div className="text-xs text-slate-500 mb-4">
-            Actualiza las notas clínicas y define el avance del postulante
+            Actualiza las notas y define el avance del postulante
           </div>
 
           <form onSubmit={handleFormSubmit} className="space-y-4 text-xs">
-            {/* Estado */}
+            {/* Selector de Estado */}
             <div>
               <label className="block text-[11px] font-bold text-slate-600 mb-1 uppercase tracking-wider">
                 Estado del Proceso de Evaluación *
@@ -208,7 +246,7 @@ const DetalleEvaluacionView = ({
               </select>
             </div>
 
-            {/* Fecha Evaluación */}
+            {/* Fecha de la Evaluación */}
             <div>
               <label className="block text-[11px] font-bold text-slate-600 mb-1 uppercase tracking-wider">
                 Fecha de la Evaluación *
@@ -222,7 +260,7 @@ const DetalleEvaluacionView = ({
               />
             </div>
 
-            {/* Comentarios */}
+            {/* Notas y Observaciones */}
             <div>
               <label className="block text-[11px] font-bold text-slate-600 mb-1 uppercase tracking-wider">
                 Comentarios / Observaciones Psicolaborales *
@@ -232,66 +270,39 @@ const DetalleEvaluacionView = ({
                 required
                 value={comentarios}
                 onChange={(e) => setComentarios(e.target.value)}
-                placeholder="Postulante demuestra sólidos rasgos de pensamiento abstracto, autonomía técnica y alta orientación a resolución de problemas..."
+                placeholder="Postulante demuestra sólidos rasgos de pensamiento abstracto, autonomía técnica y orientación a resultados..."
                 className="w-full py-2 px-3 border border-slate-300 rounded-md text-xs text-slate-800 focus:outline-none focus:border-teal-500"
-              ></textarea>
+              />
             </div>
 
-            {/* Checklist Criterios */}
+            {/* Checklist de Criterios */}
             <div className="bg-slate-50 p-3.5 rounded-lg border border-slate-200">
               <div className="font-bold text-[11px] text-slate-700 mb-2.5">
                 Checklist de Criterios Básicos AquaChile
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                <label className="flex items-center gap-2 cursor-pointer select-none text-slate-700">
-                  <input
-                    type="checkbox"
-                    checked={criterioCompetencias}
-                    onChange={(e) => setCriterioCompetencias(e.target.checked)}
-                    className="rounded text-teal-600 focus:ring-teal-500"
-                  />
-                  <span>Entrevista por Competencias</span>
-                </label>
-
-                <label className="flex items-center gap-2 cursor-pointer select-none text-slate-700">
-                  <input
-                    type="checkbox"
-                    checked={criterioZulliger}
-                    onChange={(e) => setCriterioZulliger(e.target.checked)}
-                    className="rounded text-teal-600 focus:ring-teal-500"
-                  />
-                  <span>Test de Zulliger / Lüscher</span>
-                </label>
-
-                <label className="flex items-center gap-2 cursor-pointer select-none text-slate-700">
-                  <input
-                    type="checkbox"
-                    checked={criterioReferencias}
-                    onChange={(e) => setCriterioReferencias(e.target.checked)}
-                    className="rounded text-teal-600 focus:ring-teal-500"
-                  />
-                  <span>Verificación Referencias</span>
-                </label>
-
-                <label className="flex items-center gap-2 cursor-pointer select-none text-slate-700">
-                  <input
-                    type="checkbox"
-                    checked={criterioFitCultural}
-                    onChange={(e) => setCriterioFitCultural(e.target.checked)}
-                    className="rounded text-teal-600 focus:ring-teal-500"
-                  />
-                  <span>Fit Cultural AquaChile</span>
-                </label>
+                {criteriosChecklist.map((criterio) => (
+                  <label key={criterio.id} className="flex items-center gap-2 cursor-pointer select-none text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={criterio.valor}
+                      onChange={(e) => criterio.setValor(e.target.checked)}
+                      className="rounded text-teal-600 focus:ring-teal-500"
+                    />
+                    <span>{criterio.label}</span>
+                  </label>
+                ))}
               </div>
             </div>
 
-            {/* Submit */}
+            {/* Botón Guardar */}
             <button
               type="submit"
-              className="w-full inline-flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs px-4 py-2.5 rounded-md transition-colors cursor-pointer shadow-xs"
+              disabled={isSaving}
+              className="w-full inline-flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs px-4 py-2.5 rounded-md transition-colors cursor-pointer shadow-xs disabled:opacity-50"
             >
               <Save className="w-4 h-4" />
-              <span>Guardar Evaluación y Actualizar Estado</span>
+              <span>{isSaving ? 'Guardando...' : 'Guardar Evaluación y Actualizar Estado'}</span>
             </button>
           </form>
         </div>

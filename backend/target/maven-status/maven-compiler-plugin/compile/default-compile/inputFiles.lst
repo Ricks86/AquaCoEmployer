@@ -8,6 +8,7 @@
 /home/duckyrichii/Escritorio/codigos/Proyecto SAC/sac2/backend/src/main/java/com/example/demo/config/DataInitializer.java
 /home/duckyrichii/Escritorio/codigos/Proyecto SAC/sac2/backend/src/main/java/com/example/demo/controller/PostulanteController.java
 /home/duckyrichii/Escritorio/codigos/Proyecto SAC/sac2/backend/src/main/java/com/example/demo/controller/SolicitudController.java
+/home/duckyrichii/Escritorio/codigos/Proyecto SAC/sac2/backend/src/main/java/com/example/demo/controller/SpaController.java
 /home/duckyrichii/Escritorio/codigos/Proyecto SAC/sac2/backend/src/main/java/com/example/demo/dto/ActualizarEvaluacionRequest.java
 /home/duckyrichii/Escritorio/codigos/Proyecto SAC/sac2/backend/src/main/java/com/example/demo/dto/CrearSolicitudRequest.java
 /home/duckyrichii/Escritorio/codigos/Proyecto SAC/sac2/backend/src/main/java/com/example/demo/dto/PostulanteDTO.java

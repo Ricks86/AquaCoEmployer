@@ -1,7 +1,30 @@
 import React, { useState, useRef } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Waves, UploadCloud, Send } from 'lucide-react';
+import { useApp } from '../context/AppContext';
 
-const PortalPostulacionView = ({ onNavigate, onPostulacionSubmitted }) => {
+/**
+ * VISTA: PortalPostulacionView.jsx
+ * 
+ * Vista pública donde los candidatos postulan a empleos en AquaChile:
+ * 1. Formulario controlado con inputs de texto, selector de área y subida de archivos (CV).
+ * 2. Uso de useRef para activar el <input type="file"> oculto con un diseño visual personalizado.
+ * 3. Uso de FormData para enviar datos y archivos binarios al backend mediante POST.
+ * 4. Redirección automática a /postulantes con useNavigate() al completar la postulación.
+ */
+const FAMILIAS = [
+  'Tecnología/TI',
+  'Operaciones y Logística',
+  'Recursos Humanos',
+  'Finanzas y Contabilidad',
+  'Ventas y Marketing',
+];
+
+const PortalPostulacionView = () => {
+  const { handlePortalPostulacion } = useApp();
+  const navigate = useNavigate();
+
+  // Estados locales para cada campo del formulario
   const [nombre, setNombre] = useState('');
   const [email, setEmail] = useState('');
   const [tel, setTel] = useState('');
@@ -12,59 +35,48 @@ const PortalPostulacionView = ({ onNavigate, onPostulacionSubmitted }) => {
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Referencia para simular el click en el input file oculto
   const fileInputRef = useRef(null);
 
-  const familias = [
-    'Tecnología/TI',
-    'Operaciones y Logística',
-    'Recursos Humanos',
-    'Finanzas y Contabilidad',
-    'Ventas y Marketing',
-  ];
-
+  // Manejo de la selección de archivo de CV
   const handleFileChange = (e) => {
     if (e.target.files && e.target.files[0]) {
       setFile(e.target.files[0]);
     }
   };
 
+  // Envío del formulario
   const handleSubmit = async (e) => {
     e.preventDefault();
+
     if (!termsAccepted) {
-      alert('Debes autorizar a AquaChile para procesar tus antecedentes.');
+      alert('Debes autorizar a AquaChile para procesar tus antecedentes laborales.');
       return;
     }
 
     setIsSubmitting(true);
-    try {
-      await onPostulacionSubmitted({
-        nombre,
-        email,
-        tel,
-        cargo,
-        familia,
-        observaciones,
-        file,
-      });
 
-      // Limpiar formulario
-      setNombre('');
-      setEmail('');
-      setTel('');
-      setFamilia('');
-      setCargo('');
-      setObservaciones('');
-      setFile(null);
-      setTermsAccepted(false);
-      if (fileInputRef.current) fileInputRef.current.value = '';
-    } finally {
-      setIsSubmitting(false);
+    const guardadoExitoso = await handlePortalPostulacion({
+      nombre,
+      email,
+      tel,
+      cargo,
+      familia,
+      observaciones,
+      file,
+    });
+
+    setIsSubmitting(false);
+
+    if (guardadoExitoso) {
+      // Redirigimos al panel de postulantes para ver el nuevo registro
+      navigate('/postulantes');
     }
   };
 
   return (
     <div className="space-y-5 max-w-4xl mx-auto">
-      {/* Top Banner Navigation */}
+      {/* 1. NAVEGACIÓN SUPERIOR */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
@@ -72,17 +84,16 @@ const PortalPostulacionView = ({ onNavigate, onPostulacionSubmitted }) => {
           </span>
           <span className="text-xs text-slate-500">Portal Público de Empleos (/postular)</span>
         </div>
-        <button
-          type="button"
-          onClick={() => onNavigate('dashboard')}
+        <Link
+          to="/"
           className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-md text-xs font-medium cursor-pointer transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5 text-slate-500" />
           <span>Volver al Panel Interno RRHH</span>
-        </button>
+        </Link>
       </div>
 
-      {/* Hero Banner */}
+      {/* 2. BANNER HERO */}
       <div className="bg-gradient-to-br from-[#0b1329] to-[#0f172a] text-white p-7 rounded-2xl shadow-md">
         <div className="flex items-center gap-3 mb-3">
           <div className="bg-teal-600 p-2 rounded-lg">
@@ -104,7 +115,7 @@ const PortalPostulacionView = ({ onNavigate, onPostulacionSubmitted }) => {
         </p>
       </div>
 
-      {/* Form Card */}
+      {/* 3. FORMULARIO DE POSTULACIÓN */}
       <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-xs">
         <form onSubmit={handleSubmit} className="space-y-5 text-xs">
           <div className="border-b border-slate-100 pb-3">
@@ -114,7 +125,7 @@ const PortalPostulacionView = ({ onNavigate, onPostulacionSubmitted }) => {
             </p>
           </div>
 
-          {/* Nombre */}
+          {/* Nombre Completo */}
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
               Nombre Completo *
@@ -129,7 +140,7 @@ const PortalPostulacionView = ({ onNavigate, onPostulacionSubmitted }) => {
             />
           </div>
 
-          {/* Email y Tel */}
+          {/* Correo y Teléfono */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
@@ -159,7 +170,7 @@ const PortalPostulacionView = ({ onNavigate, onPostulacionSubmitted }) => {
             </div>
           </div>
 
-          {/* Familia y Cargo */}
+          {/* Área y Cargo */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
@@ -172,9 +183,9 @@ const PortalPostulacionView = ({ onNavigate, onPostulacionSubmitted }) => {
                 className="w-full py-2.5 px-3 border border-slate-300 rounded-md text-xs text-slate-800 focus:outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500 bg-white"
               >
                 <option value="">Selecciona un área laboral...</option>
-                {familias.map((f) => (
-                  <option key={f} value={f}>
-                    {f}
+                {FAMILIAS.map((fam) => (
+                  <option key={fam} value={fam}>
+                    {fam}
                   </option>
                 ))}
               </select>
@@ -194,7 +205,7 @@ const PortalPostulacionView = ({ onNavigate, onPostulacionSubmitted }) => {
             </div>
           </div>
 
-          {/* Subir CV Upload Box */}
+          {/* Subir CV */}
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
               Adjuntar Currículum Vitae (CV) * (.pdf, .doc, .docx)
@@ -231,9 +242,9 @@ const PortalPostulacionView = ({ onNavigate, onPostulacionSubmitted }) => {
               rows={3}
               value={observaciones}
               onChange={(e) => setObservaciones(e.target.value)}
-              placeholder="Cuéntanos brevemente sobre tus principales logros y disponibilidad para desempeñarte en instalaciones de AquaChile..."
+              placeholder="Cuéntanos brevemente sobre tus principales logros y disponibilidad..."
               className="w-full py-2 px-3 border border-slate-300 rounded-md text-xs text-slate-800 focus:outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500"
-            ></textarea>
+            />
           </div>
 
           {/* Checkbox Términos */}
@@ -247,28 +258,26 @@ const PortalPostulacionView = ({ onNavigate, onPostulacionSubmitted }) => {
                 className="mt-0.5 rounded text-teal-600 focus:ring-teal-500"
               />
               <span className="text-[11px] leading-relaxed">
-                Autorizo a AquaChile a almacenar y procesar mis datos personales para fines exclusivos
-                de procesos de selección y evaluación psicolaboral.
+                Autorizo a AquaChile a almacenar y procesar mis datos personales para fines de selección.
               </span>
             </label>
           </div>
 
-          {/* Action buttons */}
+          {/* Botones de acción */}
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={() => onNavigate('dashboard')}
+            <Link
+              to="/"
               className="px-4 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-md text-xs font-medium cursor-pointer transition-colors"
             >
               Cancelar y Salir
-            </button>
+            </Link>
             <button
               type="submit"
               disabled={isSubmitting}
               className="inline-flex items-center gap-2 bg-teal-600 hover:bg-teal-700 text-white font-semibold text-xs px-5 py-2.5 rounded-md transition-colors shadow-xs cursor-pointer disabled:opacity-50"
             >
               <Send className="w-3.5 h-3.5" />
-              <span>{isSubmitting ? 'Enviando...' : 'Enviar mi Postulación a AquaChile'}</span>
+              <span>{isSubmitting ? 'Enviando...' : 'Enviar mi Postulación'}</span>
             </button>
           </div>
         </form>
