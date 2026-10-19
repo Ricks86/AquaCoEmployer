@@ -10,30 +10,52 @@ import React from 'react';
  * los estados a sus clases CSS de Tailwind de forma limpia y extensible.
  */
 const CONFIG_ESTADOS = {
+  // ── Estados principales ──────────────────────────────────
+  'en evaluación': {
+    estilo: 'bg-blue-100 text-blue-700 border-blue-200',
+    punto: 'bg-blue-500',
+    etiqueta: 'En evaluación',
+  },
+  'por agendar': {
+    estilo: 'bg-amber-100 text-amber-800 border-amber-200',
+    punto: 'bg-amber-500',
+    etiqueta: 'Por agendar',
+  },
+  'agendado': {
+    estilo: 'bg-violet-100 text-violet-800 border-violet-200',
+    punto: 'bg-violet-500',
+    etiqueta: 'Agendado',
+  },
+  'finalizado': {
+    estilo: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+    punto: 'bg-emerald-500',
+    etiqueta: 'Finalizado',
+  },
+  // ── Alias de compatibilidad con datos existentes ─────────
   'pendiente': {
     estilo: 'bg-amber-100 text-amber-800 border-amber-200',
     punto: 'bg-amber-500',
-    etiqueta: 'Pendiente',
+    etiqueta: 'Por agendar',
   },
   'en proceso': {
     estilo: 'bg-blue-100 text-blue-700 border-blue-200',
     punto: 'bg-blue-500',
-    etiqueta: 'En proceso',
+    etiqueta: 'En evaluación',
   },
   'evaluando': {
     estilo: 'bg-blue-100 text-blue-700 border-blue-200',
     punto: 'bg-blue-500',
-    etiqueta: 'En proceso',
+    etiqueta: 'En evaluación',
   },
   'finalizada': {
     estilo: 'bg-emerald-100 text-emerald-800 border-emerald-200',
     punto: 'bg-emerald-500',
-    etiqueta: 'Finalizada',
+    etiqueta: 'Finalizado',
   },
   'aprobado': {
     estilo: 'bg-emerald-100 text-emerald-800 border-emerald-200',
     punto: 'bg-emerald-500',
-    etiqueta: 'Finalizada',
+    etiqueta: 'Finalizado',
   },
   'rechazado': {
     estilo: 'bg-rose-100 text-rose-800 border-rose-200',
@@ -41,6 +63,7 @@ const CONFIG_ESTADOS = {
     etiqueta: 'Rechazado',
   },
 };
+
 
 const StatusBadge = ({ estado }) => {
   const clave = (estado || '').toLowerCase().trim();
