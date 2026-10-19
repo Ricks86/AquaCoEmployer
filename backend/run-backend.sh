@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 cd "$(dirname "$0")" || exit 1
-if [ -d "$HOME/.jdks/temurin-21.0.11" ]; then
+if [ -d "/home/duckyrichii/.jdks/temurin-21.0.11" ]; then
+    export JAVA_HOME="/home/duckyrichii/.jdks/temurin-21.0.11"
+elif [ -d "$HOME/.jdks/temurin-21.0.11" ]; then
     export JAVA_HOME="$HOME/.jdks/temurin-21.0.11"
-else
-    export JAVA_HOME=/usr/lib/jvm/java-25-openjdk
+elif [ -d "/usr/lib/jvm/java-21-openjdk" ]; then
+    export JAVA_HOME="/usr/lib/jvm/java-21-openjdk"
 fi
 export PATH="$JAVA_HOME/bin:$PATH"
 
