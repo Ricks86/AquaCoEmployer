@@ -56,7 +56,7 @@ const Sidebar = () => {
         </div>
         <nav className="space-y-1">
           {enlacesRRHH.map(({ to, label, icon: Icon, end }) => (
-            <NavLink key={to} to={to} end={end} className={getClaseEnlace}>
+            <NavLink key={label} to={to} end={end} className={getClaseEnlace}>
               {({ isActive }) => (
                 <>
                   <Icon className={`w-4 h-4 ${isActive ? 'text-teal-600' : 'text-slate-400'}`} />

@@ -5,12 +5,14 @@ BASE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BACKEND_DIR="$BASE_DIR/backend"
 FRONTEND_DIR="$BASE_DIR/formulario-entrevistas"
 
-if [ -d "/home/duckyrichii/.jdks/temurin-21.0.11" ]; then
+if [ -f "/home/duckyrichii/.jdks/temurin-21.0.11/bin/java" ]; then
     export JAVA_HOME="/home/duckyrichii/.jdks/temurin-21.0.11"
-elif [ -d "$HOME/.jdks/temurin-21.0.11" ]; then
+elif [ -f "$HOME/.jdks/temurin-21.0.11/bin/java" ]; then
     export JAVA_HOME="$HOME/.jdks/temurin-21.0.11"
-elif [ -d "/usr/lib/jvm/java-21-openjdk" ]; then
+elif [ -f "/usr/lib/jvm/java-21-openjdk/bin/java" ]; then
     export JAVA_HOME="/usr/lib/jvm/java-21-openjdk"
+elif command -v java >/dev/null 2>&1; then
+    export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(which java)")")")"
 fi
 export PATH="$JAVA_HOME/bin:$PATH"
 
@@ -40,7 +42,8 @@ trap cleanup SIGINT SIGTERM EXIT
 # 1. Iniciar Backend (Spring Boot)
 echo "-> Iniciando Backend (Spring Boot en http://localhost:8080)..."
 cd "$BACKEND_DIR" || exit 1
-/home/duckyrichii/.m2/wrapper/dists/apache-maven-3.9.14-bin/1cb7fhup6b5n3bed6kckbrnspv/apache-maven-3.9.14/bin/mvn spring-boot:run > "$BASE_DIR/backend.log" 2>&1 &
+chmod +x ./mvnw 2>/dev/null
+./mvnw spring-boot:run > "$BASE_DIR/backend.log" 2>&1 &
 BACKEND_PID=$!
 
 # 2. Iniciar Frontend (Vite React)

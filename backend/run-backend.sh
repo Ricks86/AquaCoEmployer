@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 cd "$(dirname "$0")" || exit 1
-if [ -d "/home/duckyrichii/.jdks/temurin-21.0.11" ]; then
+if [ -f "/home/duckyrichii/.jdks/temurin-21.0.11/bin/java" ]; then
     export JAVA_HOME="/home/duckyrichii/.jdks/temurin-21.0.11"
-elif [ -d "$HOME/.jdks/temurin-21.0.11" ]; then
+elif [ -f "$HOME/.jdks/temurin-21.0.11/bin/java" ]; then
     export JAVA_HOME="$HOME/.jdks/temurin-21.0.11"
-elif [ -d "/usr/lib/jvm/java-21-openjdk" ]; then
+elif [ -f "/usr/lib/jvm/java-21-openjdk/bin/java" ]; then
     export JAVA_HOME="/usr/lib/jvm/java-21-openjdk"
+elif command -v java >/dev/null 2>&1; then
+    export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(which java)")")")"
 fi
 export PATH="$JAVA_HOME/bin:$PATH"
 
-/home/duckyrichii/.m2/wrapper/dists/apache-maven-3.9.14-bin/1cb7fhup6b5n3bed6kckbrnspv/apache-maven-3.9.14/bin/mvn spring-boot:run
+chmod +x ./mvnw 2>/dev/null
+./mvnw spring-boot:run
