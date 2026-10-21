@@ -12,6 +12,7 @@
 5. [Métodos de JavaScript Más Usados en los Componentes](#5-métodos-de-javascript-más-usados-en-los-componentes)
 6. [Flujo de Datos Completo (Oracle DB ↔ Spring Boot ↔ React)](#6-flujo-de-datos-completo)
 7. [Archivos Movidos a la Carpeta `sobrante/`](#7-archivos-movidos-a-la-carpeta-sobrante)
+8. [Estructura de Carpetas del Frontend (`src/`)](#8-estructura-de-carpetas-del-frontend-src)
 
 ---
 
@@ -216,4 +217,39 @@ Para mantener el proyecto limpio, ordenado y centrado en el aprendizaje, se cre�
 | **`root-package.json`**, **`root-package-lock.json`** y **`root-node_modules`** | Archivos generados por accidente si se ejecutaba `npm install` en la raíz general en lugar de dentro de la carpeta `formulario-entrevistas/`. |
 
 ---
+
+## 8. Estructura de Carpetas del Frontend (`src/`)
+
+Para mantener un proyecto profesional, limpio y escalable, los archivos del frontend se dividen según su responsabilidad arquitectónica:
+
+```text
+src/
+├── assets/                  # Recursos estáticos (imágenes corporativas, logos)
+├── components/              # Componentes de interfaz reutilizables y atómicos
+│   └── StatusBadge.jsx      # Pastilla visual de estado (Pendiente, En proceso, Finalizada)
+├── context/                 # Estado global y comunicación HTTP con el backend
+│   └── AppContext.jsx       # Context API y Custom Hook useApp()
+├── layouts/                 # Componentes de estructura y plantilla envolvente
+│   ├── Layout.jsx           # Contenedor base con Header, Sidebar y <Outlet />
+│   ├── Header.jsx           # Barra superior corporativa y estado de conexión
+│   └── Sidebar.jsx          # Barra lateral con navegación activa (<NavLink>)
+├── views/                   # Pantallas completas vinculadas a cada ruta (páginas)
+│   ├── DashboardView.jsx        # Pantalla principal con estadísticas y métricas
+│   ├── PostulantesView.jsx      # Bandeja de postulantes y filtros de búsqueda
+│   ├── ListadoSolicitudesView.jsx # Listado general de procesos de evaluación
+│   ├── NuevaSolicitudView.jsx   # Formulario de alta de solicitud
+│   ├── DetalleEvaluacionView.jsx # Ficha técnica y registro de notas/dictamen
+│   └── PortalPostulacionView.jsx # Portal público externo para candidatos
+├── App.jsx                  # Declaración de rutas y jerarquía con React Router
+├── index.css                # Estilos globales y utilidades de Tailwind CSS v4
+└── main.jsx                 # Punto de entrada de React con <BrowserRouter>
+```
+
+### ¿Por qué se separan así?
+1. **`layouts/` vs `views/`**: El layout se mantiene visible y fijo en la pantalla, mientras que las *views* son las que se intercambian dentro del `<Outlet />` según la URL que visite el usuario.
+2. **`components/`**: Aloja componentes pequeños, puros y reutilizables en múltiples pantallas (como botones, insignias de estado, modales).
+3. **`context/`**: Desacopla la lógica de datos y llamadas de red de los componentes puramente visuales.
+
+---
 *Documento generado con fines educativos para el dominio de React 19, React Router 7, Tailwind CSS y Spring Boot.*
+

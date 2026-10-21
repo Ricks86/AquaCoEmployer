@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { ArrowLeft, UserCheck, ClipboardCheck, Download, Save } from 'lucide-react';
-import StatusBadge from './StatusBadge';
+import StatusBadge from '../components/StatusBadge';
 import { useApp } from '../context/AppContext';
 
 /**

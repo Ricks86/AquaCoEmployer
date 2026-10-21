@@ -1,13 +1,13 @@
 import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { AppProvider } from './context/AppContext';
-import Layout from './components/Layout';
-import DashboardView from './components/DashboardView';
-import PostulantesView from './components/PostulantesView';
-import ListadoSolicitudesView from './components/ListadoSolicitudesView';
-import NuevaSolicitudView from './components/NuevaSolicitudView';
-import DetalleEvaluacionView from './components/DetalleEvaluacionView';
-import PortalPostulacionView from './components/PortalPostulacionView';
+import Layout from './layouts/Layout';
+import DashboardView from './views/DashboardView';
+import PostulantesView from './views/PostulantesView';
+import ListadoSolicitudesView from './views/ListadoSolicitudesView';
+import NuevaSolicitudView from './views/NuevaSolicitudView';
+import DetalleEvaluacionView from './views/DetalleEvaluacionView';
+import PortalPostulacionView from './views/PortalPostulacionView';
 
 /**
  * COMPONENTE RAÍZ (App.jsx)

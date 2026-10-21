@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Users, Clock, Loader, CheckCircle, Plus, ChevronRight, Eye, Globe } from 'lucide-react';
-import StatusBadge from './StatusBadge';
+import StatusBadge from '../components/StatusBadge';
 import { useApp } from '../context/AppContext';
 
 /**
