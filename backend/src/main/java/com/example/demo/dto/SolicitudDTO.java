@@ -27,4 +27,6 @@ public class SolicitudDTO {
     private String email;
     private String tel;
     private String cv;
+    private Double puntajePromedio;
+    private String transcripcionCompleta;
 }

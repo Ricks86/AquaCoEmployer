@@ -8,13 +8,16 @@ import ListadoSolicitudesView from './views/ListadoSolicitudesView';
 import NuevaSolicitudView from './views/NuevaSolicitudView';
 import DetalleEvaluacionView from './views/DetalleEvaluacionView';
 import PortalPostulacionView from './views/PortalPostulacionView';
+import GuiaEntrevistaView from './views/GuiaEntrevistaView';
+import PostulantesEntrevistadosView from './views/PostulantesEntrevistadosView';
+import DetalleEntrevistaView from './views/DetalleEntrevistaView';
 
 /**
  * COMPONENTE RAÍZ (App.jsx)
  * 
- * - AppProvider: Comparte el estado global (postulantes, solicitudes, backend) con toda la app.
- * - Routes: Contenedor de todas las definiciones de rutas individuales.
- * - Route anidada con Layout: Todas las vistas hijas se dibujan dentro de la estructura base (Header + Sidebar + Outlet).
+ * - AppProvider: Comparte el estado global (postulantes, solicitudes, backend, entrevistas) con toda la app.
+ * - Routes: Definición y enrutamiento central con React Router DOM v6.
+ * - Route con Layout: Renderiza Header + Sidebar + Outlet para todas las vistas internas.
  */
 function App() {
   return (
@@ -22,24 +25,33 @@ function App() {
       <Routes>
         {/* Rutas con diseño compartido (Header superior + Menú lateral) */}
         <Route path="/" element={<Layout />}>
-          {/* Ruta por defecto (URL: '/') */}
+          {/* Grupo 1: Dashboard y Postulantes */}
           <Route index element={<DashboardView />} />
-
-          {/* Rutas del panel interno de Recursos Humanos */}
           <Route path="postulantes" element={<PostulantesView />} />
+
+          {/* Grupo 2: Solicitudes y Evaluaciones Psicolaborales */}
           <Route path="solicitudes" element={<ListadoSolicitudesView />} />
           <Route path="solicitudes/nueva" element={<NuevaSolicitudView />} />
           <Route path="solicitudes/:id" element={<DetalleEvaluacionView />} />
+          <Route path="nueva-solicitud" element={<NuevaSolicitudView />} />
+          <Route path="evaluacion" element={<DetalleEvaluacionView />} />
+          <Route path="evaluacion/:id" element={<DetalleEvaluacionView />} />
+
+          {/* Grupo 3 (Sprint 3): Asistencia de Entrevistas y Resultados */}
+          <Route path="guia-entrevista" element={<GuiaEntrevistaView />} />
+          <Route path="entrevistados" element={<PostulantesEntrevistadosView />} />
+          <Route path="detalle-entrevista" element={<DetalleEntrevistaView />} />
+          <Route path="detalle-entrevista/:id" element={<DetalleEntrevistaView />} />
 
           {/* Portal público externo para postulaciones */}
           <Route path="postular" element={<PortalPostulacionView />} />
 
-          {/* Alias o redirecciones amigables */}
+          {/* Redirecciones y alias amigables */}
           <Route path="dashboard" element={<Navigate to="/" replace />} />
           <Route path="portal" element={<Navigate to="/postular" replace />} />
         </Route>
 
-        {/* Ruta comodín (*): Si el usuario escribe una URL inexistente, lo enviamos al inicio */}
+        {/* Ruta comodín (*): En caso de URL desconocida redirige al Dashboard */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </AppProvider>

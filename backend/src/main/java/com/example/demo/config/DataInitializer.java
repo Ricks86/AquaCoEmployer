@@ -20,6 +20,7 @@ public class DataInitializer implements CommandLineRunner {
     private final EvaluadorRepository evaluadorRepository;
     private final PostulanteRepository postulanteRepository;
     private final EntrevistaRepository entrevistaRepository;
+    private final PreguntaBancoRepository preguntaBancoRepository;
 
     @Override
     @Transactional
@@ -77,6 +78,49 @@ public class DataInitializer implements CommandLineRunner {
         } else {
             log.info("La base de datos ya contiene postulantes. No es necesario sembrar datos.");
         }
+
+        // 6. Banco de preguntas psicolaborales y técnicas si la tabla está vacía
+        if (preguntaBancoRepository.count() == 0) {
+            log.info("Sembrando preguntas iniciales en PREGUNTAS_BANCO...");
+
+            // Preguntas transversales / generales
+            createPreguntaBanco(null, true,
+                    "Cuéntame sobre alguna situación desafiante en la que tuviste que alcanzar un objetivo trabajando en equipo o bajo presión.",
+                    "El candidato debe demostrar autogestión emocional, comunicación asertiva, escucha activa y orientación al logro grupal sin atribuir culpas a terceros.");
+
+            createPreguntaBanco(null, true,
+                    "¿Cómo organizas tus prioridades cuando surgen múltiples tareas urgentes e imprevistas al mismo tiempo?",
+                    "Capacidad de jerarquizar (urgente vs importante), transparencia para informar a jefatura sobre cuellos de botella y uso de herramientas de planificación.");
+
+            createPreguntaBanco(null, true,
+                    "¿Qué aspectos de la cultura y valores de AquaChile (sostenibilidad, cuidado de las personas y excelencia) resuenan más con tu perfil profesional?",
+                    "Demostración de interés genuino por la acuicultura sostenible, compromiso con la seguridad operacional y sentido ético de responsabilidad.");
+
+            // Preguntas técnicas por cargo
+            createPreguntaBanco(cargoDev, false,
+                    "¿Cómo estructuras la arquitectura de una aplicación desacoplada entre backend (Spring Boot) y frontend (React), asegurando la consistencia transaccional?",
+                    "Manejo de DTOs, controladores REST con códigos HTTP adecuados, inyección de dependencias, transaccionalidad @Transactional y validación de tipos.");
+
+            createPreguntaBanco(cargoSup, false,
+                    "¿Qué procedimiento aplicas ante una alerta crítica de descenso en los niveles de oxígeno en las jaulas de cultivo durante un turno nocturno?",
+                    "Reacción inmediata según protocolo de emergencia, activación de inyección de oxígeno auxiliar, verificación física en terreno y reporte jerárquico documentado.");
+
+            createPreguntaBanco(cargoClima, false,
+                    "¿Qué estrategias propones para mejorar el clima laboral y engagement en faenas de operación continua con turnos rotativos?",
+                    "Diseño de canales de retroalimentación bidireccional, reconocimiento al desempeño, actividades de bienestar adaptadas a la rotación y seguimiento de indicadores.");
+
+            log.info("Preguntas del banco sembradas exitosamente.");
+        }
+    }
+
+    private void createPreguntaBanco(Cargo cargo, boolean esGeneral, String textoPregunta, String respuestaEsperada) {
+        PreguntaBanco p = PreguntaBanco.builder()
+                .cargo(cargo)
+                .esGeneral(esGeneral)
+                .textoPregunta(textoPregunta)
+                .respuestaEsperada(respuestaEsperada)
+                .build();
+        preguntaBancoRepository.save(p);
     }
 
     private Familia getOrCreateFamilia(String nombre) {
