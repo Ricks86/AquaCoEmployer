@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Check } from 'lucide-react';
+import { ArrowLeft, Check, Search, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
 /**
@@ -27,17 +27,45 @@ const NuevaSolicitudView = () => {
   const [observaciones, setObservaciones] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Si el query param en la URL cambia, actualizamos el estado
+  // Search box: texto de búsqueda y visibilidad del desplegable
+  const [searchText, setSearchText] = useState('');
+  const [showDropdown, setShowDropdown] = useState(false);
+  const searchRef = useRef(null);
+
+  // Cierra el dropdown cuando el usuario hace clic fuera del componente
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (searchRef.current && !searchRef.current.contains(e.target)) {
+        setShowDropdown(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  // Si el query param en la URL cambia, actualizamos el estado y el texto mostrado
   useEffect(() => {
     if (idPostulanteUrl) {
       setSelectedPostulanteId(idPostulanteUrl);
+      const p = postulantes.find((postulante) => String(postulante.id) === String(idPostulanteUrl));
+      if (p) setSearchText(`${p.nombre} — ${p.cargo}`);
     }
-  }, [idPostulanteUrl]);
+  }, [idPostulanteUrl, postulantes]);
 
   // Buscamos el postulante seleccionado en el listado global para autocompletar cargo y familia
   const postulanteSeleccionado = postulantes.find(
     (p) => String(p.id) === String(selectedPostulanteId)
   );
+
+  // Lista filtrada en tiempo real según el texto del search box
+  const postulantesFiltrados = postulantes.filter((p) => {
+    const q = searchText.toLowerCase();
+    return (
+      p.nombre?.toLowerCase().includes(q) ||
+      p.cargo?.toLowerCase().includes(q) ||
+      p.familia?.toLowerCase().includes(q)
+    );
+  });
 
   // 3. Manejador de envío del formulario
   const handleSubmit = async (e) => {
@@ -90,24 +118,76 @@ const NuevaSolicitudView = () => {
       {/* Formulario */}
       <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-xs">
         <form onSubmit={handleSubmit} className="space-y-5">
-          {/* Seleccionar Postulante */}
+          {/* Search Box de Postulante */}
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              Seleccionar Postulante *
+              Buscar Postulante *
             </label>
-            <select
-              value={selectedPostulanteId}
-              onChange={(e) => setSelectedPostulanteId(e.target.value)}
-              required
-              className="w-full py-2 px-3 border border-slate-300 rounded-md text-xs text-slate-800 focus:outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500 bg-white"
-            >
-              <option value="">Selecciona un postulante recibido...</option>
-              {postulantes.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.nombre} - {p.cargo}
-                </option>
-              ))}
-            </select>
+            <div className="relative" ref={searchRef}>
+              {/* Input de búsqueda */}
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchText}
+                  onChange={(e) => {
+                    setSearchText(e.target.value);
+                    setSelectedPostulanteId('');
+                    setShowDropdown(true);
+                  }}
+                  onFocus={() => setShowDropdown(true)}
+                  placeholder="Escribe nombre, cargo o familia..."
+                  className="w-full py-2 pl-9 pr-8 border border-slate-300 rounded-md text-xs text-slate-800 focus:outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500 bg-white"
+                />
+                {searchText && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchText('');
+                      setSelectedPostulanteId('');
+                      setShowDropdown(false);
+                    }}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {/* Dropdown de resultados */}
+              {showDropdown && (
+                <ul className="absolute z-10 w-full mt-1 bg-white border border-slate-200 rounded-md shadow-lg max-h-52 overflow-y-auto">
+                  {postulantesFiltrados.length === 0 ? (
+                    <li className="px-3 py-2 text-xs text-slate-500 italic">
+                      Sin resultados para &ldquo;{searchText}&rdquo;
+                    </li>
+                  ) : (
+                    postulantesFiltrados.map((p) => (
+                      <li key={p.id}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedPostulanteId(p.id);
+                            setSearchText(`${p.nombre} — ${p.cargo}`);
+                            setShowDropdown(false);
+                          }}
+                          className={`w-full text-left px-3 py-2 cursor-pointer text-xs hover:bg-teal-50 hover:text-teal-700 transition-colors ${
+                            String(selectedPostulanteId) === String(p.id)
+                              ? 'bg-teal-50 text-teal-700 font-semibold'
+                              : 'text-slate-700'
+                          }`}
+                        >
+                          <span className="font-semibold">{p.nombre}</span>
+                          <span className="text-slate-400 ml-2">
+                            {p.cargo} · {p.familia}
+                          </span>
+                        </button>
+                      </li>
+                    ))
+                  )}
+                </ul>
+              )}
+            </div>
           </div>
 
           {/* Campos automáticos: Cargo y Familia */}

@@ -5,41 +5,55 @@ import React from 'react';
  * 
  * Componente presentacional (UI) reutilizable.
  * Muestra una pastilla visual coloreada con un punto según el estado de la solicitud.
- * 
- * En lugar de usar múltiples "if", usamos un diccionario/objeto para mapear
- * los estados a sus clases CSS de Tailwind de forma limpia y extensible.
  */
+
+// Estilos de los 4 estados principales solicitados (+ rechazado)
+const ESTADO_EN_EVALUACION = {
+  estilo: 'bg-blue-100 text-blue-700 border-blue-200',
+  punto: 'bg-blue-500',
+  etiqueta: 'En evaluación',
+};
+
+const ESTADO_POR_AGENDAR = {
+  estilo: 'bg-amber-100 text-amber-800 border-amber-200',
+  punto: 'bg-amber-500',
+  etiqueta: 'Por agendar',
+};
+
+const ESTADO_AGENDADO = {
+  estilo: 'bg-violet-100 text-violet-800 border-violet-200',
+  punto: 'bg-violet-500',
+  etiqueta: 'Agendado',
+};
+
+const ESTADO_FINALIZADO = {
+  estilo: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+  punto: 'bg-emerald-500',
+  etiqueta: 'Finalizado',
+};
+
+const ESTADO_RECHAZADO = {
+  estilo: 'bg-rose-100 text-rose-800 border-rose-200',
+  punto: 'bg-rose-500',
+  etiqueta: 'Rechazado',
+};
+
+// Diccionario que vincula estados actuales y alias heredados
 const CONFIG_ESTADOS = {
-  'pendiente': {
-    estilo: 'bg-amber-100 text-amber-800 border-amber-200',
-    punto: 'bg-amber-500',
-    etiqueta: 'Pendiente',
-  },
-  'en proceso': {
-    estilo: 'bg-blue-100 text-blue-700 border-blue-200',
-    punto: 'bg-blue-500',
-    etiqueta: 'En proceso',
-  },
-  'evaluando': {
-    estilo: 'bg-blue-100 text-blue-700 border-blue-200',
-    punto: 'bg-blue-500',
-    etiqueta: 'En proceso',
-  },
-  'finalizada': {
-    estilo: 'bg-emerald-100 text-emerald-800 border-emerald-200',
-    punto: 'bg-emerald-500',
-    etiqueta: 'Finalizada',
-  },
-  'aprobado': {
-    estilo: 'bg-emerald-100 text-emerald-800 border-emerald-200',
-    punto: 'bg-emerald-500',
-    etiqueta: 'Finalizada',
-  },
-  'rechazado': {
-    estilo: 'bg-rose-100 text-rose-800 border-rose-200',
-    punto: 'bg-rose-500',
-    etiqueta: 'Rechazado',
-  },
+  'en evaluación': ESTADO_EN_EVALUACION,
+  'en proceso': ESTADO_EN_EVALUACION,
+  'evaluando': ESTADO_EN_EVALUACION,
+
+  'por agendar': ESTADO_POR_AGENDAR,
+  'pendiente': ESTADO_POR_AGENDAR,
+
+  'agendado': ESTADO_AGENDADO,
+
+  'finalizado': ESTADO_FINALIZADO,
+  'finalizada': ESTADO_FINALIZADO,
+  'aprobado': ESTADO_FINALIZADO,
+
+  'rechazado': ESTADO_RECHAZADO,
 };
 
 const StatusBadge = ({ estado }) => {
