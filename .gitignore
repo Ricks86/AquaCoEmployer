@@ -1,0 +1,35 @@
+# Compilados de Java / Maven
+target/
+**/target/
+*.class
+
+# Maven Wrapper (se DEBE incluir el wrapper jar)
+!.mvn/wrapper/maven-wrapper.jar
+
+# Logs de ejecución
+*.log
+backend.log
+
+# Node & Frontend
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+.env.local
+.env.*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Configuraciones locales de IDEs (IntelliJ, VS Code)
+.idea/
+.vscode/
+*.iws
+*.iml
+.DS_Store
+
+# Accesos directos locales de escritorio (rutas absolutas)
+*.desktop
+
+# Carpeta de respaldo temporal
+sobrante/

@@ -1,33 +1,27 @@
 import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { AppProvider } from './context/AppContext';
-
-// Layout persistente (Navbar + Sidebar + Outlet) — vive en src/layouts/
-import AppLayout from './layouts/AppLayout';
-
-// Páginas — cada vista vive en src/pages/
-import DashboardView from './pages/DashboardView';
-import PostulantesView from './pages/PostulantesView';
-import ListadoSolicitudesView from './pages/ListadoSolicitudesView';
-import NuevaSolicitudView from './pages/NuevaSolicitudView';
-import DetalleEvaluacionView from './pages/DetalleEvaluacionView';
-import PortalPostulacionView from './pages/PortalPostulacionView';
+import Layout from './layouts/Layout';
+import DashboardView from './views/DashboardView';
+import PostulantesView from './views/PostulantesView';
+import ListadoSolicitudesView from './views/ListadoSolicitudesView';
+import NuevaSolicitudView from './views/NuevaSolicitudView';
+import DetalleEvaluacionView from './views/DetalleEvaluacionView';
+import PortalPostulacionView from './views/PortalPostulacionView';
 
 /**
  * COMPONENTE RAÍZ (App.jsx)
- *
- * Patrón "Layouts con React Router":
- *   - AppProvider: estado global compartido (postulantes, solicitudes, backend).
- *   - <Route element={<AppLayout />}>: marco persistente (Header + Sidebar).
- *     Las rutas hijas se renderizan en el <Outlet /> de AppLayout.
- *     Al navegar, sólo cambia el contenido del Outlet — Header y Sidebar se mantienen.
+ * 
+ * - AppProvider: Comparte el estado global (postulantes, solicitudes, backend) con toda la app.
+ * - Routes: Contenedor de todas las definiciones de rutas individuales.
+ * - Route anidada con Layout: Todas las vistas hijas se dibujan dentro de la estructura base (Header + Sidebar + Outlet).
  */
 function App() {
   return (
     <AppProvider>
       <Routes>
-        {/* Marco compartido: AppLayout contiene Header, Sidebar y Outlet */}
-        <Route path="/" element={<AppLayout />}>
+        {/* Rutas con diseño compartido (Header superior + Menú lateral) */}
+        <Route path="/" element={<Layout />}>
           {/* Ruta por defecto (URL: '/') */}
           <Route index element={<DashboardView />} />
 
