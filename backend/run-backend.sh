@@ -11,5 +11,9 @@ elif command -v java >/dev/null 2>&1; then
 fi
 export PATH="$JAVA_HOME/bin:$PATH"
 
+if [ -z "$TNS_ADMIN" ]; then
+    export TNS_ADMIN="$(pwd)/wallet"
+fi
+
 chmod +x ./mvnw 2>/dev/null
 ./mvnw spring-boot:run

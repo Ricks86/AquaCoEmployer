@@ -1,0 +1,9 @@
+# Configuración de finales de línea automática para Git
+* text=auto
+
+# Scripts de Windows siempre deben usar CRLF (\r\n) para evitar cierres prematuros de cmd.exe
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Scripts de Linux/Unix siempre deben usar LF (\n)
+*.sh text eol=lf

@@ -40,7 +40,7 @@ echo.
 where npm >nul 2>nul
 if %ERRORLEVEL% EQU 0 (
     echo [INFO] Node.js detectado. Iniciando servidor de desarrollo Frontend (Vite)...
-    start "Frontend React (Vite)" cmd /k "cd /d ""%~dp0formulario-entrevistas"" && npm run dev"
+    start "Frontend React (Vite)" cmd /k "cd /d "%~dp0formulario-entrevistas" && npm run dev"
 ) else (
     echo [INFO] Node.js no instalado. Se usara el Frontend compilado integrado en Spring Boot.
 )
