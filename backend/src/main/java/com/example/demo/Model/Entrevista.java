@@ -5,6 +5,8 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "ENTREVISTAS")
@@ -37,4 +39,41 @@ public class Entrevista {
     private Boolean criterioFitCultural;
 
     private String estado;
+
+    @OneToMany(mappedBy = "entrevista", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<RespuestaEntrevista> respuestas = new ArrayList<>();
+
+    @Lob
+    @Column(name = "transcripcion_completa")
+    private String transcripcionCompleta;
+
+    @Column(name = "puntaje_promedio")
+    private Double puntajePromedio;
+
+    /**
+     * Recalcula automáticamente el puntaje promedio ponderado de las respuestas registradas.
+     * Escala resultante: 0.0 a 1.0 (redondeado a 2 decimales).
+     */
+    public void recalcularPuntajePromedio() {
+        if (respuestas == null || respuestas.isEmpty()) {
+            this.puntajePromedio = 0.0;
+            return;
+        }
+
+        double suma = 0.0;
+        int count = 0;
+        for (RespuestaEntrevista r : respuestas) {
+            if (r.getPuntaje() != null) {
+                suma += r.getPuntaje();
+                count++;
+            }
+        }
+
+        if (count > 0) {
+            this.puntajePromedio = Math.round((suma / count) * 100.0) / 100.0;
+        } else {
+            this.puntajePromedio = 0.0;
+        }
+    }
 }
+

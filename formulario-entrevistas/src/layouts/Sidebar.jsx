@@ -6,6 +6,9 @@ import {
   FileText,
   FilePlus,
   FileCheck,
+  Mic,
+  UserCheck,
+  FileBarChart,
   Globe,
   ExternalLink,
   ShieldCheck,
@@ -16,30 +19,40 @@ import { useApp } from '../context/AppContext';
  * COMPONENTE: Sidebar.jsx
  * 
  * Barra lateral de navegación:
- * Utiliza <NavLink> de React Router. A diferencia de un <Link> común o de un botón con onClick,
- * NavLink detecta automáticamente si su dirección coincide con la URL actual y proporciona
- * la propiedad ({ isActive }) para aplicar estilos de selección (color, fondo, negrita).
+ * Organizada en 3 bloques visuales limpios separados por divisores (<hr>), sin títulos
+ * textuales para una apariencia ejecutiva y minimalista.
  */
 const Sidebar = () => {
   const { selectedSolicitudId, solicitudes } = useApp();
 
-  // Si hay una solicitud seleccionada o existente, el enlace lleva directamente a ella
-  const rutaDetalle = selectedSolicitudId
+  // Ruta dinámica para Detalle Evaluación si hay una solicitud seleccionada
+  const rutaEvaluacion = selectedSolicitudId
     ? `/solicitudes/${selectedSolicitudId}`
     : solicitudes.length > 0
     ? `/solicitudes/${solicitudes[0].id}`
-    : '/solicitudes';
+    : '/evaluacion';
 
-  // Configuración de los ítems del menú interno
-  const enlacesRRHH = [
+  // GRUPO 1: Vistas principales de candidatos
+  const grupo1 = [
     { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
     { to: '/postulantes', label: 'Postulantes Recibidos', icon: Users },
-    { to: '/solicitudes', label: 'Listado Solicitudes', icon: FileText, end: true },
-    { to: '/solicitudes/nueva', label: '+ Nueva Solicitud', icon: FilePlus },
-    { to: rutaDetalle, label: 'Detalle Evaluación', icon: FileCheck },
   ];
 
-  // Función que genera las clases CSS según si el enlace está activo o no
+  // GRUPO 2: Solicitudes y evaluaciones psicolaborales
+  const grupo2 = [
+    { to: '/solicitudes', label: 'Listado Solicitudes', icon: FileText, end: true },
+    { to: '/nueva-solicitud', label: '+ Nueva Solicitud', icon: FilePlus },
+    { to: rutaEvaluacion, label: 'Detalle Evaluación', icon: FileCheck },
+  ];
+
+  // GRUPO 3: Módulo de Entrevistas en Vivo y Resultados (Sprint 3)
+  const grupo3 = [
+    { to: '/guia-entrevista', label: 'Guía de Entrevista', icon: Mic },
+    { to: '/entrevistados', label: 'Postulantes Entrevistados', icon: UserCheck },
+    { to: '/detalle-entrevista', label: 'Detalle Entrevista', icon: FileBarChart },
+  ];
+
+  // Estilo de enlace activo / inactivo
   const getClaseEnlace = ({ isActive }) =>
     `w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer text-left ${
       isActive
@@ -49,30 +62,54 @@ const Sidebar = () => {
 
   return (
     <aside className="w-60 bg-white border-r border-slate-200 p-4 flex flex-col shrink-0 min-h-full">
-      {/* 1. SECCIÓN RRHH INTERNO */}
-      <div className="mb-6">
-        <div className="text-[10px] font-bold text-slate-400 tracking-wider mb-2 px-2 uppercase">
-          PANEL INTERNO RRHH
-        </div>
-        <nav className="space-y-1">
-          {enlacesRRHH.map(({ to, label, icon: Icon, end }) => (
-            <NavLink key={label} to={to} end={end} className={getClaseEnlace}>
-              {({ isActive }) => (
-                <>
-                  <Icon className={`w-4 h-4 ${isActive ? 'text-teal-600' : 'text-slate-400'}`} />
-                  <span>{label}</span>
-                </>
-              )}
-            </NavLink>
-          ))}
-        </nav>
-      </div>
+      {/* 1. GRUPO 1: Inicio y Postulantes */}
+      <nav className="space-y-1">
+        {grupo1.map(({ to, label, icon: Icon, end }) => (
+          <NavLink key={label} to={to} end={end} className={getClaseEnlace}>
+            {({ isActive }) => (
+              <>
+                <Icon className={`w-4 h-4 ${isActive ? 'text-teal-600' : 'text-slate-400'}`} />
+                <span>{label}</span>
+              </>
+            )}
+          </NavLink>
+        ))}
+      </nav>
 
-      {/* 2. SECCIÓN ENTORNO EXTERNO / CANDIDATOS */}
-      <div>
-        <div className="text-[10px] font-bold text-slate-400 tracking-wider mb-2 px-2 uppercase">
-          ENTORNO EXTERNO
-        </div>
+      <hr className="my-4 border-gray-200" />
+
+      {/* 2. GRUPO 2: Solicitudes y Evaluaciones */}
+      <nav className="space-y-1">
+        {grupo2.map(({ to, label, icon: Icon, end }) => (
+          <NavLink key={label} to={to} end={end} className={getClaseEnlace}>
+            {({ isActive }) => (
+              <>
+                <Icon className={`w-4 h-4 ${isActive ? 'text-teal-600' : 'text-slate-400'}`} />
+                <span>{label}</span>
+              </>
+            )}
+          </NavLink>
+        ))}
+      </nav>
+
+      <hr className="my-4 border-gray-200" />
+
+      {/* 3. GRUPO 3: Módulo de Entrevistas en Vivo */}
+      <nav className="space-y-1">
+        {grupo3.map(({ to, label, icon: Icon, end }) => (
+          <NavLink key={label} to={to} end={end} className={getClaseEnlace}>
+            {({ isActive }) => (
+              <>
+                <Icon className={`w-4 h-4 ${isActive ? 'text-teal-600' : 'text-slate-400'}`} />
+                <span>{label}</span>
+              </>
+            )}
+          </NavLink>
+        ))}
+      </nav>
+
+      {/* 4. ENTORNO EXTERNO / PORTAL DE POSTULACIÓN */}
+      <div className="mt-6">
         <NavLink
           to="/postular"
           className={({ isActive }) =>
@@ -92,7 +129,7 @@ const Sidebar = () => {
         </NavLink>
       </div>
 
-      {/* 3. PIE DE PÁGINA INFORMATIVO */}
+      {/* 5. PIE DE PÁGINA INFORMATIVO */}
       <div className="mt-auto pt-6">
         <div className="bg-emerald-50/80 border border-emerald-200/80 rounded-lg p-3 text-[11px] text-emerald-800 leading-relaxed shadow-xs">
           <div className="font-bold text-teal-800 mb-1 flex items-center gap-1.5 text-xs">

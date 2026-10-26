@@ -18,6 +18,41 @@ const API_BASE =
     : 'http://localhost:8080';
 
 /**
+ * Datos semilla iniciales de respuestas evaluadas para garantizar que las vistas
+ * de resultados (/entrevistados y /detalle-entrevista) muestren información rica y consistente.
+ */
+const SEED_RESPUESTAS = {
+  'SOL-3': [
+    {
+      id: 'resp-seed-1',
+      textoPregunta: '¿Qué metodología utilizas para diagnosticar focos de desgaste o desmotivación en faenas operativas?',
+      transcripcionFragmento:
+        'Aplico encuestas de pulso semanales breves de 3 preguntas, complementadas con reuniones uno a uno quincenales en terreno con los jefes de turno para detectar roces tempranos.',
+      puntaje: 0.95,
+      observaciones: 'Excelente enfoque cuantitativo y cualitativo. Alta empatía con operarios en turnos rotativos.',
+    },
+    {
+      id: 'resp-seed-2',
+      textoPregunta: '¿Podrías relatar una situación donde tuviste que alcanzar un objetivo crítico bajo alta presión?',
+      transcripcionFragmento:
+        'Durante una huelga de transporte que retrasó el traslado de personal, reorganicé los turnos con los supervisores asegurando alimentación y descanso digno sin paralizar la planta de procesos.',
+      puntaje: 0.90,
+      observaciones: 'Capacidad de resolución pacífica y madurez ante situaciones imprevistas de alta tensión.',
+    },
+  ],
+  'SOL-1': [
+    {
+      id: 'resp-seed-3',
+      textoPregunta: '¿Cómo estructuras la arquitectura de una aplicación desacoplada (Spring Boot + React)?',
+      transcripcionFragmento:
+        'Separando estrictamente las entidades de base de datos de los DTOs de transferencia para evitar exponer el modelo interno. En React utilizo Context API o Zustand para evitar prop drilling y consumo con Axios o Fetch nativo.',
+      puntaje: 0.88,
+      observaciones: 'Sólida base técnica en desarrollo full stack y buenas prácticas de desacoplamiento.',
+    },
+  ],
+};
+
+/**
  * Proveedor del Contexto: envuelve a los componentes hijos y les da acceso al estado.
  */
 export const AppProvider = ({ children }) => {
@@ -25,6 +60,11 @@ export const AppProvider = ({ children }) => {
   const [postulantes, setPostulantes] = useState([]);
   const [solicitudes, setSolicitudes] = useState([]);
   const [selectedSolicitudId, setSelectedSolicitudId] = useState(null);
+  const [postulanteActivoId, setPostulanteActivoId] = useState(null);
+  const [respuestasPorEntrevista, setRespuestasPorEntrevista] = useState(SEED_RESPUESTAS);
+  const [transcripcionesPorEntrevista, setTranscripcionesPorEntrevista] = useState({
+    'SOL-3': 'Transcripción completa sesión con Fernanda Tapia Herrera...\nEvaluación finalizada con 92.5% de cumplimiento.',
+  });
   const [backendStatus, setBackendStatus] = useState({
     connected: false,
     checking: true,
@@ -38,7 +78,6 @@ export const AppProvider = ({ children }) => {
     setBackendStatus((prev) => ({ ...prev, checking: true, message: 'Conectando...' }));
 
     try {
-      // Hacemos ambas peticiones en paralelo con Promise.all para mayor rapidez
       const [resPostulantes, resSolicitudes] = await Promise.all([
         fetch(`${API_BASE}/api/postulantes`),
         fetch(`${API_BASE}/api/solicitudes`),
@@ -59,6 +98,11 @@ export const AppProvider = ({ children }) => {
         setSelectedSolicitudId((actual) => actual || dataSolicitudes[0].id);
       }
 
+      // Si hay postulantes, dejamos el primero como postulante activo para la entrevista
+      if (Array.isArray(dataPostulantes) && dataPostulantes.length > 0) {
+        setPostulanteActivoId((actual) => actual || dataPostulantes[0].id);
+      }
+
       setBackendStatus({
         connected: true,
         checking: false,
@@ -74,7 +118,6 @@ export const AppProvider = ({ children }) => {
     }
   };
 
-  // Carga inicial al montar la aplicación (useEffect con array vacío [])
   useEffect(() => {
     fetchBackendData();
   }, []);
@@ -108,7 +151,6 @@ export const AppProvider = ({ children }) => {
       }
 
       const nuevaSol = await respuesta.json();
-      // Agregamos la nueva solicitud al inicio del arreglo en el estado
       setSolicitudes((prev) => [nuevaSol, ...prev]);
       alert('¡Solicitud creada y guardada exitosamente en la base de datos!');
       return true;
@@ -136,7 +178,6 @@ export const AppProvider = ({ children }) => {
 
       const solicitudActualizada = await respuesta.json();
 
-      // Actualizamos el estado reemplazando el elemento con el ID modificado
       setSolicitudes((prev) =>
         prev.map((item) =>
           String(item.id) === String(solicitudId) ? { ...item, ...solicitudActualizada } : item
@@ -171,7 +212,7 @@ export const AppProvider = ({ children }) => {
     try {
       const respuesta = await fetch(`${API_BASE}/api/postulantes`, {
         method: 'POST',
-        body: formData, // fetch infiere automáticamente multipart/form-data con boundary
+        body: formData,
       });
 
       if (!respuesta.ok) {
@@ -189,18 +230,123 @@ export const AppProvider = ({ children }) => {
     }
   };
 
+  /**
+   * Registra y evalúa una pregunta de entrevista en el backend y actualiza el estado local en memoria.
+   */
+  const handleSubirRespuestaEntrevista = async ({
+    entrevistaId,
+    textoPregunta,
+    transcripcionFragmento,
+    puntaje,
+    observaciones,
+    postulanteId,
+  }) => {
+    const claveEntrevista = String(entrevistaId).startsWith('SOL-')
+      ? String(entrevistaId)
+      : `SOL-${entrevistaId}`;
+
+    // Objeto local de respuesta
+    const nuevaRespuesta = {
+      id: `resp-${Date.now()}`,
+      textoPregunta,
+      transcripcionFragmento,
+      puntaje: Number(puntaje),
+      observaciones,
+    };
+
+    // Actualizamos respuestas en memoria inmediatamente
+    const respuestasActuales = respuestasPorEntrevista[claveEntrevista] || [];
+    const actualizadas = [...respuestasActuales, nuevaRespuesta];
+
+    // Calculamos el promedio acumulado
+    const suma = actualizadas.reduce((acc, curr) => acc + (curr.puntaje || 0), 0);
+    const nuevoPromedio = actualizadas.length > 0 ? Math.round((suma / actualizadas.length) * 100) / 100 : 0;
+
+    setRespuestasPorEntrevista((prev) => ({
+      ...prev,
+      [claveEntrevista]: actualizadas,
+    }));
+
+    // Actualizamos la solicitud correspondiente con el nuevo promedio y estado "En proceso"
+    setSolicitudes((prev) =>
+      prev.map((sol) => {
+        if (String(sol.id) === claveEntrevista || String(sol.postulanteId) === String(postulanteId)) {
+          return {
+            ...sol,
+            estado: 'En proceso',
+            puntajePromedio: nuevoPromedio,
+          };
+        }
+        return sol;
+      })
+    );
+
+    // Intentamos persistir en el backend Spring Boot
+    try {
+      const resp = await fetch(`${API_BASE}/api/entrevistas/${entrevistaId}/respuestas`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          textoPregunta,
+          transcripcionFragmento,
+          puntaje: Number(puntaje),
+          observaciones,
+        }),
+      });
+
+      if (resp.ok) {
+        const respuestaGuardada = await resp.json();
+        console.log('Respuesta guardada con éxito en Oracle DB:', respuestaGuardada);
+      }
+    } catch (err) {
+      console.warn('Backend no disponible para registrar respuesta, se mantiene en memoria local:', err);
+    }
+
+    return true;
+  };
+
+  /**
+   * Guarda o actualiza la transcripción completa de la entrevista.
+   */
+  const handleGuardarTranscripcionCompleta = async (entrevistaId, textoCompleto) => {
+    const claveEntrevista = String(entrevistaId).startsWith('SOL-')
+      ? String(entrevistaId)
+      : `SOL-${entrevistaId}`;
+
+    setTranscripcionesPorEntrevista((prev) => ({
+      ...prev,
+      [claveEntrevista]: textoCompleto,
+    }));
+
+    try {
+      await fetch(`${API_BASE}/api/entrevistas/${entrevistaId}/transcripcion`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ transcripcionCompleta: textoCompleto }),
+      });
+    } catch (err) {
+      console.warn('No se pudo sincronizar la transcripción en backend:', err);
+    }
+  };
+
   // Valores y funciones compartidos mediante el Provider
   const valorCompartido = {
     postulantes,
     solicitudes,
     selectedSolicitudId,
     setSelectedSolicitudId,
+    postulanteActivoId,
+    setPostulanteActivoId,
+    respuestasPorEntrevista,
+    transcripcionesPorEntrevista,
     backendStatus,
     fetchBackendData,
     handleDescargarCv,
     handleCreateSolicitud,
     handleSaveEvaluacion,
     handlePortalPostulacion,
+    handleSubirRespuestaEntrevista,
+    handleGuardarTranscripcionCompleta,
   };
 
   return <AppContext.Provider value={valorCompartido}>{children}</AppContext.Provider>;
@@ -208,8 +354,6 @@ export const AppProvider = ({ children }) => {
 
 /**
  * Hook personalizado (Custom Hook) para consumir el contexto fácilmente.
- * Ejemplo de uso en cualquier componente:
- *   const { postulantes, handleCreateSolicitud } = useApp();
  */
 export const useApp = () => {
   const contexto = useContext(AppContext);

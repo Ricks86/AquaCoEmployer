@@ -134,6 +134,8 @@ public class SolicitudController {
                 .email(p != null ? p.getEmail() : "")
                 .tel(p != null ? p.getTel() : "")
                 .cv(p != null ? p.getCv() : "CV.pdf")
+                .puntajePromedio(e.getPuntajePromedio() != null ? e.getPuntajePromedio() : 0.0)
+                .transcripcionCompleta(e.getTranscripcionCompleta())
                 .build();
     }
 }

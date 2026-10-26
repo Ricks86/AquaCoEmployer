@@ -1,0 +1,82 @@
+[
+  {
+    "id": "PREG-01",
+    "familiaCargo": "General",
+    "nombreCargo": "Transversal",
+    "esGeneral": true,
+    "pregunta": "¿Podrías relatar una situación donde tuviste que alcanzar un objetivo crítico bajo alta presión o con recursos limitados?",
+    "respuestaEsperada": "El candidato debe demostrar autogestión emocional, priorización basada en impacto, comunicación transparente sobre riesgos y capacidad de resolución orientada a resultados sin culpar a terceros."
+  },
+  {
+    "id": "PREG-02",
+    "familiaCargo": "General",
+    "nombreCargo": "Transversal",
+    "esGeneral": true,
+    "pregunta": "¿Cómo organizas tus prioridades y jornada diaria cuando surgen múltiples contingencias simultáneas?",
+    "respuestaEsperada": "Uso de criterios claros de urgencia vs. importancia, renegociación de plazos de forma asertiva con jefaturas y habilidad para mantener el foco en entregables esenciales."
+  },
+  {
+    "id": "PREG-03",
+    "familiaCargo": "General",
+    "nombreCargo": "Transversal",
+    "esGeneral": true,
+    "pregunta": "¿Qué valores de AquaChile (seguridad, excelencia y sostenibilidad) resuenan más con tu manera de trabajar y cómo los aplicas?",
+    "respuestaEsperada": "Alineamiento ético, respeto irrestricto a los protocolos de seguridad laboral, consciencia del impacto socioambiental de la industria acuícola y proactividad."
+  },
+  {
+    "id": "PREG-04",
+    "familiaCargo": "General",
+    "nombreCargo": "Transversal",
+    "esGeneral": true,
+    "pregunta": "Cuéntame sobre alguna ocasión en la que tuviste un desacuerdo técnico o metodológico con un colega o superior. ¿Cómo lo resolviste?",
+    "respuestaEsperada": "Capacidad de escucha activa, presentación de argumentos con datos objetivos, disposición a consensuar y compromiso con la decisión final del equipo una vez tomada."
+  },
+  {
+    "id": "PREG-05",
+    "familiaCargo": "Tecnología/TI",
+    "nombreCargo": "Desarrollador Full Stack Senior",
+    "esGeneral": false,
+    "pregunta": "¿Cómo estructuras la arquitectura de una aplicación desacoplada (Spring Boot + React) garantizando escalabilidad, resiliencia y transaccionalidad segura?",
+    "respuestaEsperada": "Manejo de patrones RESTful, uso correcto de DTOs para evitar filtración de entidades de base de datos, aislamiento transaccional (@Transactional) y manejo de estados asíncronos en frontend."
+  },
+  {
+    "id": "PREG-06",
+    "familiaCargo": "Tecnología/TI",
+    "nombreCargo": "Desarrollador Full Stack Senior",
+    "esGeneral": false,
+    "pregunta": "¿Qué estrategias empleas para depurar cuellos de botella en consultas a bases de datos relacionales en la nube (como Oracle Cloud) y optimizar el rendimiento de la API?",
+    "respuestaEsperada": "Análisis de planes de ejecución (EXPLAIN PLAN), indexación adecuada, control del problema N+1 en Hibernate/JPA mediante JOIN FETCH y profiling de conexiones con HikariCP."
+  },
+  {
+    "id": "PREG-07",
+    "familiaCargo": "Operaciones y Logística",
+    "nombreCargo": "Supervisor de Centro de Cultivo",
+    "esGeneral": false,
+    "pregunta": "¿Qué protocolo aplicas ante una alerta crítica de caída drástica de oxígeno disuelto en jaulas marinas durante un turno de madrugada?",
+    "respuestaEsperada": "Activación inmediata del plan de contingencia de oxigenación de emergencia, revisión del estado electromecánico en terreno, movilización del personal de turno y aviso inmediato a gerencia de operaciones."
+  },
+  {
+    "id": "PREG-08",
+    "familiaCargo": "Operaciones y Logística",
+    "nombreCargo": "Supervisor de Centro de Cultivo",
+    "esGeneral": false,
+    "pregunta": "¿Cómo lideras y mantienes la motivación y rigurosidad en bioseguridad de un equipo operativo en condiciones climáticas adversas y aislamiento geográfico?",
+    "respuestaEsperada": "Liderazgo en terreno, empatía y comunicación constante, fiscalización rigurosa de normas de bioseguridad, fomento de la camaradería y cumplimiento estricto de descansos."
+  },
+  {
+    "id": "PREG-09",
+    "familiaCargo": "Recursos Humanos",
+    "nombreCargo": "Analista de Clima y Cultura",
+    "esGeneral": false,
+    "pregunta": "¿Qué metodología utilizas para diagnosticar focos de desgaste o desmotivación en faenas operativas y cómo diseñas planes de acción medibles?",
+    "respuestaEsperada": "Diseño de encuestas de pulso cuantitativas combinadas con grupos focales cualitativos, segmentación por turnos/áreas, seguimiento de KPI de rotación y planes de bienestar tangibles."
+  },
+  {
+    "id": "PREG-10",
+    "familiaCargo": "Ventas y Marketing",
+    "nombreCargo": "Key Account Manager Salmón Fresh",
+    "esGeneral": false,
+    "pregunta": "¿Cómo gestionas una reclamación compleja de un cliente internacional por demora logística que compromete la frescura y vida útil del producto?",
+    "respuestaEsperada": "Respuesta inmediata con empatía, investigación veloz con logística y calidad de la cadena de frío, propuesta de soluciones alternativas o compensación comercial y fidelización de la cuenta."
+  }
+]
