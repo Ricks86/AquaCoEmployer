@@ -10,4 +10,5 @@ import java.util.Optional;
 @Repository
 public interface EvaluadorRepository extends JpaRepository<Evaluador, Long> {
     Optional<Evaluador> findByNombreIgnoreCase(String nombre);
+    Optional<Evaluador> findByEmailIgnoreCase(String email);
 }

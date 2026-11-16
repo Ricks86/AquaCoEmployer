@@ -18,6 +18,13 @@ public class Evaluador {
     @Column(nullable = false)
     private String nombre;
 
+    @Column(unique = true)
+    private String email;
+
+    private String cargo;
+
+    private String password;
+
     @OneToMany(mappedBy = "evaluador", cascade = CascadeType.ALL)
     private List<Entrevista> entrevistas;
 }

@@ -7,6 +7,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 public class SpaController {
 
     @GetMapping(value = {
+            "/login",
+            "/registro",
             "/postulantes",
             "/solicitudes",
             "/solicitudes/**",
