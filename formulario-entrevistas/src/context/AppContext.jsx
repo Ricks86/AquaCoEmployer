@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { normalizarEmail } from '../normalizarEmail';
 
 /**
  * CONTEXTO GLOBAL DE LA APLICACIÓN (AppContext.jsx)
@@ -16,6 +17,42 @@ const API_BASE =
   window.location.protocol.startsWith('http') && window.location.port === '8080'
     ? ''
     : 'http://localhost:8080';
+
+const STORAGE_USER_KEY = 'aquachile_usuario_rrhh';
+const STORAGE_LOCAL_USERS_KEY = 'aquachile_usuarios_locales';
+
+const DEFAULT_USUARIOS_LOCALES = [
+  {
+    id: 1,
+    nombre: 'Psic. Valeria Lagos',
+    email: 'valeria.lagos@aquachile.com',
+    cargo: 'Psicóloga Laboral',
+    password: 'aquachile123',
+  },
+];
+
+const obtenerUsuariosLocales = () => {
+  try {
+    const raw = localStorage.getItem(STORAGE_LOCAL_USERS_KEY);
+    if (!raw) {
+      localStorage.setItem(STORAGE_LOCAL_USERS_KEY, JSON.stringify(DEFAULT_USUARIOS_LOCALES));
+      return DEFAULT_USUARIOS_LOCALES;
+    }
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_USUARIOS_LOCALES;
+  } catch {
+    return DEFAULT_USUARIOS_LOCALES;
+  }
+};
+
+const obtenerSesionGuardada = () => {
+  try {
+    const raw = localStorage.getItem(STORAGE_USER_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
 
 /**
  * Datos semilla iniciales de respuestas evaluadas para garantizar que las vistas
@@ -56,6 +93,9 @@ const SEED_RESPUESTAS = {
  * Proveedor del Contexto: envuelve a los componentes hijos y les da acceso al estado.
  */
 export const AppProvider = ({ children }) => {
+  // --- ESTADO DE AUTENTICACIÓN RRHH ---
+  const [usuarioActual, setUsuarioActual] = useState(obtenerSesionGuardada);
+
   // --- ESTADOS GLOBALES ---
   const [postulantes, setPostulantes] = useState([]);
   const [solicitudes, setSolicitudes] = useState([]);
@@ -70,6 +110,140 @@ export const AppProvider = ({ children }) => {
     checking: true,
     message: 'Conectando con Backend...',
   });
+
+  const guardarSesionUsuario = (usuario) => {
+    const datosPublicos = {
+      id: usuario.id || Date.now(),
+      nombre: usuario.nombre,
+      email: normalizarEmail(usuario.email),
+      cargo: usuario.cargo || 'Recursos Humanos',
+    };
+    setUsuarioActual(datosPublicos);
+    localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(datosPublicos));
+    return datosPublicos;
+  };
+
+  /**
+   * Inicia sesión validando contra el Backend Spring Boot o contra el respaldo local si está desconectado.
+   */
+  const handleLogin = async (emailInput, passwordInput) => {
+    const emailLimpio = normalizarEmail(emailInput);
+
+    try {
+      const respuesta = await fetch(`${API_BASE}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: emailLimpio,
+          password: passwordInput,
+        }),
+      });
+
+      if (respuesta.ok) {
+        const usuario = await respuesta.json();
+        const sesion = guardarSesionUsuario(usuario);
+        return { ok: true, usuario: sesion };
+      }
+
+      const errorData = await respuesta.json().catch(() => ({}));
+      return {
+        ok: false,
+        message: errorData.message || 'Correo electrónico o contraseña incorrectos.',
+      };
+    } catch {
+      // Fallback local si el servidor Spring Boot no está en ejecución
+      const usuariosLocales = obtenerUsuariosLocales();
+      const encontrado = usuariosLocales.find(
+        (u) => normalizarEmail(u.email) === emailLimpio && u.password === passwordInput
+      );
+
+      if (encontrado) {
+        const sesion = guardarSesionUsuario(encontrado);
+        return { ok: true, usuario: sesion };
+      }
+
+      return {
+        ok: false,
+        message: 'Correo electrónico o contraseña incorrectos.',
+      };
+    }
+  };
+
+  /**
+   * Registra un nuevo profesional de RRHH en el Backend Spring Boot y en el respaldo local.
+   */
+  const handleRegistro = async ({ nombre, email, cargo, password }) => {
+    const emailLimpio = normalizarEmail(email);
+    const nombreLimpio = (nombre || '').trim();
+    const cargoLimpio = (cargo || 'Psicólogo/a Laboral').trim();
+
+    try {
+      const respuesta = await fetch(`${API_BASE}/api/auth/registro`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          nombre: nombreLimpio,
+          email: emailLimpio,
+          cargo: cargoLimpio,
+          password,
+        }),
+      });
+
+      if (respuesta.ok) {
+        const nuevoUsuario = await respuesta.json();
+        const listaLocal = obtenerUsuariosLocales();
+        const sinDuplicado = listaLocal.filter((u) => normalizarEmail(u.email) !== emailLimpio);
+        localStorage.setItem(
+          STORAGE_LOCAL_USERS_KEY,
+          JSON.stringify([...sinDuplicado, { ...nuevoUsuario, password }])
+        );
+
+        const sesion = guardarSesionUsuario(nuevoUsuario);
+        return { ok: true, usuario: sesion };
+      }
+
+      const errorData = await respuesta.json().catch(() => ({}));
+      return {
+        ok: false,
+        message: errorData.message || 'No se pudo completar el registro.',
+      };
+    } catch {
+      // Fallback local cuando el backend está desconectado
+      const usuariosLocales = obtenerUsuariosLocales();
+      const yaExiste = usuariosLocales.some((u) => normalizarEmail(u.email) === emailLimpio);
+
+      if (yaExiste) {
+        return {
+          ok: false,
+          message: 'Ya existe una cuenta registrada con este correo electrónico.',
+        };
+      }
+
+      const nuevoUsuarioLocal = {
+        id: Date.now(),
+        nombre: nombreLimpio,
+        email: emailLimpio,
+        cargo: cargoLimpio,
+        password,
+      };
+
+      localStorage.setItem(
+        STORAGE_LOCAL_USERS_KEY,
+        JSON.stringify([...usuariosLocales, nuevoUsuarioLocal])
+      );
+
+      const sesion = guardarSesionUsuario(nuevoUsuarioLocal);
+      return { ok: true, usuario: sesion };
+    }
+  };
+
+  /**
+   * Cierra la sesión activa de Recursos Humanos.
+   */
+  const handleLogout = () => {
+    setUsuarioActual(null);
+    localStorage.removeItem(STORAGE_USER_KEY);
+  };
 
   /**
    * Carga los postulantes y solicitudes desde la base de datos de Oracle vía Spring Boot.
@@ -199,7 +373,7 @@ export const AppProvider = ({ children }) => {
   const handlePortalPostulacion = async (datosCandidato) => {
     const formData = new FormData();
     formData.append('nombre', datosCandidato.nombre);
-    formData.append('email', datosCandidato.email);
+    formData.append('email', normalizarEmail(datosCandidato.email));
     formData.append('tel', datosCandidato.tel);
     formData.append('cargo', datosCandidato.cargo);
     formData.append('familia', datosCandidato.familia);
@@ -331,6 +505,10 @@ export const AppProvider = ({ children }) => {
 
   // Valores y funciones compartidos mediante el Provider
   const valorCompartido = {
+    usuarioActual,
+    handleLogin,
+    handleRegistro,
+    handleLogout,
     postulantes,
     solicitudes,
     selectedSolicitudId,

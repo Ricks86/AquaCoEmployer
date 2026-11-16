@@ -1,7 +1,20 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
-import { Waves, Globe, RefreshCw } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Waves, Globe, RefreshCw, LogOut, LogIn } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+
+const obtenerIniciales = (nombreCompleto) => {
+  if (!nombreCompleto || typeof nombreCompleto !== 'string') return 'RH';
+  const partes = nombreCompleto
+    .replace(/^(psic\.|ing\.|lic\.|dr\.|dra\.)\s*/i, '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+
+  if (partes.length === 0) return 'RH';
+  if (partes.length === 1) return partes[0].slice(0, 2).toUpperCase();
+  return `${partes[0][0]}${partes[1][0]}`.toUpperCase();
+};
 
 /**
  * COMPONENTE: Header.jsx
@@ -10,10 +23,16 @@ import { useApp } from '../context/AppContext';
  * 1. Logotipo corporativo con enlace al inicio (Link to="/").
  * 2. Indicador interactivo del estado de conexión con el Backend (Spring Boot + Oracle).
  * 3. Enlace directo al Portal Público de Postulaciones (Link to="/postular").
- * 4. Identidad del evaluador/psicólogo que ha iniciado sesión.
+ * 4. Identidad dinámica del profesional de RRHH autenticado y botón de cierre de sesión.
  */
 const Header = () => {
-  const { backendStatus, fetchBackendData } = useApp();
+  const { backendStatus, fetchBackendData, usuarioActual, handleLogout } = useApp();
+  const navigate = useNavigate();
+
+  const onCerrarSesion = () => {
+    handleLogout();
+    navigate('/login');
+  };
 
   return (
     <header className="h-14 bg-[#0b1329] text-white flex items-center justify-between px-5 border-b border-slate-800 shrink-0">
@@ -31,7 +50,7 @@ const Header = () => {
       </Link>
 
       {/* 2. Controles de la derecha */}
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-3 sm:gap-4">
         {/* Botón / Indicador de estado del backend */}
         <button
           type="button"
@@ -54,7 +73,7 @@ const Header = () => {
                 : 'bg-amber-400'
             }`}
           />
-          <span>{backendStatus.message}</span>
+          <span className="hidden md:inline">{backendStatus.message}</span>
           <RefreshCw className={`w-3 h-3 ml-0.5 text-slate-400 ${backendStatus.checking ? 'animate-spin' : ''}`} />
         </button>
 
@@ -64,19 +83,38 @@ const Header = () => {
           className="bg-white/10 text-slate-200 hover:bg-white/20 hover:text-white border border-white/20 px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
         >
           <Globe className="w-3.5 h-3.5" />
-          <span>Portal Público</span>
+          <span className="hidden sm:inline">Portal Público</span>
         </Link>
 
-        {/* Perfil del evaluador en sesión */}
-        <div className="flex items-center gap-2 pl-2 border-l border-slate-700">
-          <div className="text-right text-[11px] hidden sm:block">
-            <span className="font-semibold block text-slate-100">Psic. Valeria Lagos</span>
-            <span className="text-slate-400 text-[10px]">Recursos Humanos</span>
+        {/* Perfil del evaluador en sesión o acceso a login */}
+        {usuarioActual ? (
+          <div className="flex items-center gap-2.5 pl-2 border-l border-slate-700">
+            <div className="text-right text-[11px] hidden sm:block">
+              <span className="font-semibold block text-slate-100">{usuarioActual.nombre}</span>
+              <span className="text-slate-400 text-[10px]">{usuarioActual.cargo || 'Recursos Humanos'}</span>
+            </div>
+            <div className="w-8 h-8 rounded-full bg-sky-400 text-slate-900 flex items-center justify-center font-bold text-xs shadow-inner">
+              {obtenerIniciales(usuarioActual.nombre)}
+            </div>
+            <button
+              type="button"
+              onClick={onCerrarSesion}
+              title="Cerrar sesión"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-200 text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden lg:inline">Salir</span>
+            </button>
           </div>
-          <div className="w-8 h-8 rounded-full bg-sky-400 text-slate-900 flex items-center justify-center font-bold text-xs shadow-inner">
-            VL
-          </div>
-        </div>
+        ) : (
+          <Link
+            to="/login"
+            className="inline-flex items-center gap-1.5 bg-teal-600 hover:bg-teal-700 text-white px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer"
+          >
+            <LogIn className="w-3.5 h-3.5" />
+            <span>Acceso RRHH</span>
+          </Link>
+        )}
       </div>
     </header>
   );

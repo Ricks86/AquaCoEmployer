@@ -46,8 +46,18 @@ public class DataInitializer implements CommandLineRunner {
                 .orElseGet(() -> {
                     Evaluador ev = new Evaluador();
                     ev.setNombre("Psic. Valeria Lagos");
+                    ev.setEmail("valeria.lagos@aquachile.com");
+                    ev.setCargo("Psicóloga Laboral");
+                    ev.setPassword("aquachile123");
                     return evaluadorRepository.save(ev);
                 });
+
+        if (evaluador.getEmail() == null || evaluador.getPassword() == null) {
+            evaluador.setEmail("valeria.lagos@aquachile.com");
+            evaluador.setCargo("Psicóloga Laboral");
+            evaluador.setPassword("aquachile123");
+            evaluador = evaluadorRepository.save(evaluador);
+        }
 
         // 4. Postulantes iniciales si la tabla está vacía
         if (postulanteRepository.count() == 0) {

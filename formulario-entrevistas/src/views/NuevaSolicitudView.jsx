@@ -13,7 +13,7 @@ import { useApp } from '../context/AppContext';
  * 4. Tras guardar con éxito, usa useNavigate() para redirigir automáticamente a /solicitudes.
  */
 const NuevaSolicitudView = () => {
-  const { postulantes, handleCreateSolicitud } = useApp();
+  const { postulantes, handleCreateSolicitud, usuarioActual } = useApp();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
@@ -23,7 +23,7 @@ const NuevaSolicitudView = () => {
   // 2. Estados locales del formulario
   const [selectedPostulanteId, setSelectedPostulanteId] = useState(idPostulanteUrl);
   const [fecha, setFecha] = useState(new Date().toISOString().split('T')[0]);
-  const [responsable, setResponsable] = useState('Psic. Valeria Lagos');
+  const [responsable, setResponsable] = useState(usuarioActual?.nombre || 'Psic. Valeria Lagos');
   const [observaciones, setObservaciones] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
