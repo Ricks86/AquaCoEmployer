@@ -3,6 +3,8 @@ import { useParams, Link } from 'react-router-dom';
 import { ArrowLeft, UserCheck, ClipboardCheck, Download, Save } from 'lucide-react';
 import StatusBadge from '../components/StatusBadge';
 import { useApp } from '../context/AppContext';
+import { enviarCorreo } from '../services/resendService';
+import { plantillaDictamenEvaluacion } from '../templates/emailTemplates';
 
 /**
  * VISTA: DetalleEvaluacionView.jsx
@@ -81,7 +83,7 @@ const DetalleEvaluacionView = () => {
     e.preventDefault();
     setIsSaving(true);
 
-    await handleSaveEvaluacion(solicitud.id, {
+    const guardadoExitoso = await handleSaveEvaluacion(solicitud.id, {
       estado,
       fechaEvaluacion: fechaEval,
       comentarios,
@@ -92,6 +94,21 @@ const DetalleEvaluacionView = () => {
     });
 
     setIsSaving(false);
+
+    // Tras completar la evaluación, si el estado es Aprobado o Rechazado, notificamos vía Resend
+    if (guardadoExitoso && (estado === 'Aprobado' || estado === 'Rechazado')) {
+      const emailDestino = postulante?.email || solicitud.email;
+      const cargoCandidato = solicitud.cargo || postulante?.cargo || 'Cargo Postulado';
+      const nombreFinal = solicitud.nombre || postulante?.nombre || 'Candidato/a';
+
+      if (emailDestino && emailDestino !== '-') {
+        enviarCorreo({
+          to: emailDestino,
+          subject: `Resultado de Evaluación Psicolaboral (${estado}) - AquaChile`,
+          html: plantillaDictamenEvaluacion(nombreFinal, cargoCandidato, estado, comentarios),
+        });
+      }
+    }
   };
 
   const nombreCandidato = solicitud.nombre || postulante?.nombre || 'Candidato';

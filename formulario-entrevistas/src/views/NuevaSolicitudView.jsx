@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Check, Search, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { enviarCorreo } from '../services/resendService';
+import { plantillaCitacionEntrevista } from '../templates/emailTemplates';
 
 /**
  * VISTA: NuevaSolicitudView.jsx
@@ -92,6 +94,20 @@ const NuevaSolicitudView = () => {
 
     // Navegación programática hacia el listado de solicitudes
     if (guardadoExitoso) {
+      // Envío asíncrono de citación por correo al postulante (no bloquea al usuario)
+      if (postulanteSeleccionado.email) {
+        enviarCorreo({
+          to: postulanteSeleccionado.email,
+          subject: `Invitación a Entrevista Psicolaboral - AquaChile (${postulanteSeleccionado.cargo || 'Evaluación'})`,
+          html: plantillaCitacionEntrevista(
+            postulanteSeleccionado.nombre,
+            postulanteSeleccionado.cargo,
+            fecha,
+            responsable
+          ),
+        });
+      }
+
       navigate('/solicitudes');
     }
   };
