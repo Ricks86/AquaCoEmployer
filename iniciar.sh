@@ -17,8 +17,17 @@ fi
 export PATH="$JAVA_HOME/bin:$PATH"
 
 # Configurar Wallet de Oracle por defecto dentro del proyecto
+# NOTA: Si la ruta tiene espacios (ej. 'Proyecto SAC'), Oracle JDBC falla al parsear TNS_ADMIN.
+# Se crea automáticamente un enlace simbólico sin espacios en ~/.oracle_wallet_sac
 if [ -z "$TNS_ADMIN" ]; then
-    export TNS_ADMIN="$BACKEND_DIR/wallet"
+    WALLET_TARGET="$BACKEND_DIR/wallet"
+    if [[ "$WALLET_TARGET" =~ [[:space:]] ]]; then
+        WALLET_LINK="$HOME/.oracle_wallet_sac"
+        ln -sfn "$WALLET_TARGET" "$WALLET_LINK"
+        export TNS_ADMIN="$WALLET_LINK"
+    else
+        export TNS_ADMIN="$WALLET_TARGET"
+    fi
 fi
 
 echo "=========================================================="

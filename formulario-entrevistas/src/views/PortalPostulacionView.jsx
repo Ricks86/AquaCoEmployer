@@ -2,6 +2,8 @@ import React, { useState, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Waves, UploadCloud, Send } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { enviarCorreo } from '../services/resendService';
+import { plantillaPostulacionRecibida } from '../templates/emailTemplates';
 
 /**
  * VISTA: PortalPostulacionView.jsx
@@ -69,6 +71,13 @@ const PortalPostulacionView = () => {
     setIsSubmitting(false);
 
     if (guardadoExitoso) {
+      // Envío asíncrono del correo de confirmación de postulación (no bloquea al usuario)
+      enviarCorreo({
+        to: email,
+        subject: `¡Hemos recibido tu postulación a AquaChile! - ${cargo || 'Postulante'}`,
+        html: plantillaPostulacionRecibida(nombre, cargo),
+      });
+
       // Redirigimos al panel de postulantes para ver el nuevo registro
       navigate('/postulantes');
     }
