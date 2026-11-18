@@ -5,6 +5,7 @@ import com.example.demo.dto.PostulanteDTO;
 import com.example.demo.repositories.CargoRepository;
 import com.example.demo.repositories.FamiliaRepository;
 import com.example.demo.repositories.PostulanteRepository;
+import com.example.demo.service.GeminiCvService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.FileSystemResource;
@@ -34,6 +35,7 @@ public class PostulanteController {
     private final PostulanteRepository postulanteRepository;
     private final CargoRepository cargoRepository;
     private final FamiliaRepository familiaRepository;
+    private final GeminiCvService geminiCvService;
 
     private static final String UPLOAD_DIR = "uploads";
 
@@ -54,7 +56,8 @@ public class PostulanteController {
             @RequestParam("cargo") String cargoNombre,
             @RequestParam("familia") String familiaNombre,
             @RequestParam(value = "observaciones", required = false) String observaciones,
-            @RequestParam(value = "cv", required = false) MultipartFile cvFile) {
+            @RequestParam(value = "cv", required = false) MultipartFile cvFile,
+            @RequestHeader(value = "X-Gemini-Api-Key", required = false) String apiKeyHeader) {
 
         log.info("Registrando nuevo postulante en BD: {}", nombre);
 
@@ -76,21 +79,26 @@ public class PostulanteController {
 
         // 2. Manejo de archivo CV
         String cvFileName = "CV_" + nombre.replaceAll("\\s+", "_") + ".pdf";
+        byte[] cvBytes = null;
+        String mimeType = null;
+
         if (cvFile != null && !cvFile.isEmpty()) {
             try {
+                cvBytes = cvFile.getBytes();
+                mimeType = cvFile.getContentType();
                 Path uploadPath = Paths.get(UPLOAD_DIR);
                 if (!Files.exists(uploadPath)) {
                     Files.createDirectories(uploadPath);
                 }
                 cvFileName = System.currentTimeMillis() + "_" + cvFile.getOriginalFilename();
                 Path filePath = uploadPath.resolve(cvFileName);
-                cvFile.transferTo(filePath.toFile());
+                Files.write(filePath, cvBytes);
             } catch (IOException e) {
                 log.error("Error guardando archivo CV en disco: {}", e.getMessage());
             }
         }
 
-        // 3. Crear y guardar entidad en Oracle DB
+        // 3. Crear entidad y evaluar CV con Gemini IA
         Postulante p = new Postulante();
         p.setNombre(nombre);
         p.setEmail(email);
@@ -101,10 +109,55 @@ public class PostulanteController {
         p.setObservaciones(observaciones);
         p.setEstado(Estado.PENDIENTE);
 
+        GeminiCvService.ResultadoAnalisisIa analisis = geminiCvService.evaluarCandidato(p, cvBytes, mimeType, apiKeyHeader);
+        p.setPuntajeIa(analisis.puntaje());
+        p.setResumenIa(analisis.resumen());
+
         Postulante guardado = postulanteRepository.save(p);
-        log.info("Postulante guardado con ID {} en Oracle DB", guardado.getId());
+        log.info("Postulante guardado con ID {} y Puntaje IA {} en Oracle DB", guardado.getId(), guardado.getPuntajeIa());
 
         return ResponseEntity.ok(toDTO(guardado));
+    }
+
+    @PostMapping("/{id}/analizar-ia")
+    public ResponseEntity<PostulanteDTO> analizarPostulanteConIa(
+            @PathVariable Long id,
+            @RequestHeader(value = "X-Gemini-Api-Key", required = false) String apiKeyHeader) {
+
+        Postulante p = postulanteRepository.findById(id).orElse(null);
+        if (p == null) {
+            return ResponseEntity.notFound().build();
+        }
+
+        byte[] cvBytes = leerBytesCvSiExiste(p.getCv());
+        String mimeType = (p.getCv() != null && p.getCv().toLowerCase().endsWith(".pdf")) ? "application/pdf" : "text/plain";
+
+        GeminiCvService.ResultadoAnalisisIa analisis = geminiCvService.evaluarCandidato(p, cvBytes, mimeType, apiKeyHeader);
+        p.setPuntajeIa(analisis.puntaje());
+        p.setResumenIa(analisis.resumen());
+
+        Postulante actualizado = postulanteRepository.save(p);
+        return ResponseEntity.ok(toDTO(actualizado));
+    }
+
+    @PostMapping("/analizar-todos")
+    public ResponseEntity<List<PostulanteDTO>> analizarTodosConIa(
+            @RequestHeader(value = "X-Gemini-Api-Key", required = false) String apiKeyHeader) {
+
+        List<Postulante> postulantes = postulanteRepository.findAllByOrderByIdDesc();
+        for (Postulante p : postulantes) {
+            byte[] cvBytes = leerBytesCvSiExiste(p.getCv());
+            String mimeType = (p.getCv() != null && p.getCv().toLowerCase().endsWith(".pdf")) ? "application/pdf" : "text/plain";
+            GeminiCvService.ResultadoAnalisisIa analisis = geminiCvService.evaluarCandidato(p, cvBytes, mimeType, apiKeyHeader);
+            p.setPuntajeIa(analisis.puntaje());
+            p.setResumenIa(analisis.resumen());
+            postulanteRepository.save(p);
+        }
+
+        List<PostulanteDTO> dtos = postulantes.stream()
+                .map(this::toDTO)
+                .collect(Collectors.toList());
+        return ResponseEntity.ok(dtos);
     }
 
     @GetMapping("/{id}/cv")
@@ -116,7 +169,6 @@ public class PostulanteController {
 
         File file = new File(UPLOAD_DIR, p.getCv());
         if (!file.exists()) {
-            // Retorna un archivo de texto descriptivo si el archivo físico no está disponible
             byte[] placeholder = ("Currículum Vitae de: " + p.getNombre() + "\nCargo: " + p.getCargo().getNombre()).getBytes();
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + p.getCv() + "\"")
@@ -131,6 +183,21 @@ public class PostulanteController {
                 .body(resource);
     }
 
+    private byte[] leerBytesCvSiExiste(String cvName) {
+        if (cvName == null || cvName.isBlank()) {
+            return null;
+        }
+        try {
+            File file = new File(UPLOAD_DIR, cvName);
+            if (file.exists() && file.isFile()) {
+                return Files.readAllBytes(file.toPath());
+            }
+        } catch (IOException e) {
+            log.warn("No se pudo leer archivo CV {}: {}", cvName, e.getMessage());
+        }
+        return null;
+    }
+
     private PostulanteDTO toDTO(Postulante p) {
         return PostulanteDTO.builder()
                 .id(String.valueOf(p.getId()))
@@ -142,6 +209,8 @@ public class PostulanteController {
                 .fecha(p.getFecha() != null ? p.getFecha() : "")
                 .cv(p.getCv() != null ? p.getCv() : "CV.pdf")
                 .observaciones(p.getObservaciones())
+                .puntajeIa(p.getPuntajeIa())
+                .resumenIa(p.getResumenIa())
                 .build();
     }
 }

@@ -29,6 +29,11 @@ public class Postulante {
     @Column(length = 1000)
     private String observaciones;
 
+    private Integer puntajeIa;
+
+    @Column(length = 1500)
+    private String resumenIa;
+
     @ManyToOne
     @JoinColumn(name = "cargo_id", nullable = false)
     private Cargo cargo;

@@ -63,11 +63,11 @@ public class DataInitializer implements CommandLineRunner {
         if (postulanteRepository.count() == 0) {
             log.info("Sembrando postulantes iniciales en la base de datos Oracle...");
 
-            Postulante p1 = createPostulante("Camila Morales Sepúlveda", "camila.morales@ejemplo.com", "+56 9 8452 1190", cargoDev, "2025-05-01", "CV_Camila_Morales_2025.pdf");
-            Postulante p2 = createPostulante("Rodrigo Alarcón Silva", "rodrigo.alarcon@ejemplo.com", "+56 9 7611 3499", cargoSup, "2025-05-03", "CV_Rodrigo_Alarcon.pdf");
-            Postulante p3 = createPostulante("Fernanda Tapia Herrera", "fernanda.tapia@ejemplo.com", "+56 9 9123 4567", cargoClima, "2025-04-26", "CV_Fernanda_Tapia.pdf");
-            Postulante p4 = createPostulante("Ignacio Valenzuela Soto", "ignacio.v@ejemplo.com", "+56 9 6554 9901", cargoAudit, "2025-05-04", "CV_Ignacio_Valenzuela.pdf");
-            Postulante p5 = createPostulante("Lorena Castillo Vega", "lorena.castillo@ejemplo.com", "+56 9 8812 7744", cargoKam, "2025-05-08", "CV_Lorena_Castillo.pdf");
+            Postulante p1 = createPostulante("Camila Morales Sepúlveda", "camila.morales@ejemplo.com", "+56 9 8452 1190", cargoDev, "2025-05-01", "CV_Camila_Morales_2025.pdf", 0, "No se pudo evaluar: el postulante no posee un archivo CV físico en el servidor.");
+            Postulante p2 = createPostulante("Rodrigo Alarcón Silva", "rodrigo.alarcon@ejemplo.com", "+56 9 7611 3499", cargoSup, "2025-05-03", "CV_Rodrigo_Alarcon.pdf", 0, "No se pudo evaluar: el postulante no posee un archivo CV físico en el servidor.");
+            Postulante p3 = createPostulante("Fernanda Tapia Herrera", "fernanda.tapia@ejemplo.com", "+56 9 9123 4567", cargoClima, "2025-04-26", "CV_Fernanda_Tapia.pdf", 0, "No se pudo evaluar: el postulante no posee un archivo CV físico en el servidor.");
+            Postulante p4 = createPostulante("Ignacio Valenzuela Soto", "ignacio.v@ejemplo.com", "+56 9 6554 9901", cargoAudit, "2025-05-04", "CV_Ignacio_Valenzuela.pdf", 0, "No se pudo evaluar: el postulante no posee un archivo CV físico en el servidor.");
+            Postulante p5 = createPostulante("Lorena Castillo Vega", "lorena.castillo@ejemplo.com", "+56 9 8812 7744", cargoKam, "2025-05-08", "CV_Lorena_Castillo.pdf", 0, "No se pudo evaluar: el postulante no posee un archivo CV físico en el servidor.");
 
             // 5. Entrevistas / Solicitudes iniciales
             createEntrevista(p1, evaluador, "En proceso", "2025-05-02", "2025-05-06",
@@ -152,7 +152,7 @@ public class DataInitializer implements CommandLineRunner {
                 });
     }
 
-    private Postulante createPostulante(String nombre, String email, String tel, Cargo cargo, String fecha, String cv) {
+    private Postulante createPostulante(String nombre, String email, String tel, Cargo cargo, String fecha, String cv, Integer puntajeIa, String resumenIa) {
         Postulante p = new Postulante();
         p.setNombre(nombre);
         p.setEmail(email);
@@ -160,6 +160,8 @@ public class DataInitializer implements CommandLineRunner {
         p.setCargo(cargo);
         p.setFecha(fecha);
         p.setCv(cv);
+        p.setPuntajeIa(puntajeIa);
+        p.setResumenIa(resumenIa);
         p.setEstado(Estado.PENDIENTE);
         return postulanteRepository.save(p);
     }

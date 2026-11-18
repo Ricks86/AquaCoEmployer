@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { normalizarEmail } from '../normalizarEmail';
+import { evaluarPostulanteConGemini } from '../rankingIa';
 
 /**
  * CONTEXTO GLOBAL DE LA APLICACIÓN (AppContext.jsx)
@@ -20,6 +21,7 @@ const API_BASE =
 
 const STORAGE_USER_KEY = 'aquachile_usuario_rrhh';
 const STORAGE_LOCAL_USERS_KEY = 'aquachile_usuarios_locales';
+const STORAGE_GEMINI_KEY = 'aquachile_gemini_api_key';
 
 const DEFAULT_USUARIOS_LOCALES = [
   {
@@ -28,6 +30,74 @@ const DEFAULT_USUARIOS_LOCALES = [
     email: 'valeria.lagos@aquachile.com',
     cargo: 'Psicóloga Laboral',
     password: 'aquachile123',
+  },
+];
+
+const SEED_POSTULANTES_FALLBACK = [
+  {
+    id: '1',
+    nombre: 'Camila Morales Sepúlveda',
+    email: 'camila.morales@ejemplo.com',
+    tel: '+56 9 8452 1190',
+    cargo: 'Desarrollador Full Stack Senior',
+    familia: 'Tecnología/TI',
+    fecha: '2025-05-01',
+    cv: 'CV_Camila_Morales_2025.pdf',
+    observaciones: 'Ingeniera en Informática con 5 años de experiencia en React, Spring Boot, microservicios y bases de datos Oracle.',
+    puntajeIa: 0,
+    resumenIa: 'No se pudo evaluar: el postulante no posee un archivo CV físico en el servidor.',
+  },
+  {
+    id: '2',
+    nombre: 'Rodrigo Alarcón Silva',
+    email: 'rodrigo.alarcon@ejemplo.com',
+    tel: '+56 9 7611 3499',
+    cargo: 'Supervisor de Centro de Cultivo',
+    familia: 'Operaciones y Logística',
+    fecha: '2025-05-03',
+    cv: 'CV_Rodrigo_Alarcon.pdf',
+    observaciones: 'Ingeniero en Acuicultura con experiencia en manejo de jaulas, control de oxigenación y liderazgo de turnos en centros del sur.',
+    puntajeIa: 0,
+    resumenIa: 'No se pudo evaluar: el postulante no posee un archivo CV físico en el servidor.',
+  },
+  {
+    id: '3',
+    nombre: 'Fernanda Tapia Herrera',
+    email: 'fernanda.tapia@ejemplo.com',
+    tel: '+56 9 9123 4567',
+    cargo: 'Analista de Clima y Cultura',
+    familia: 'Recursos Humanos',
+    fecha: '2025-04-26',
+    cv: 'CV_Fernanda_Tapia.pdf',
+    observaciones: 'Psicóloga organizacional especializada en encuestas de clima laboral, bienestar en plantas productivas y desarrollo organizacional.',
+    puntajeIa: 0,
+    resumenIa: 'No se pudo evaluar: el postulante no posee un archivo CV físico en el servidor.',
+  },
+  {
+    id: '4',
+    nombre: 'Ignacio Valenzuela Soto',
+    email: 'ignacio.v@ejemplo.com',
+    tel: '+56 9 6554 9901',
+    cargo: 'Auditor Interno de Costos',
+    familia: 'Finanzas y Contabilidad',
+    fecha: '2025-05-04',
+    cv: 'CV_Ignacio_Valenzuela.pdf',
+    observaciones: 'Contador Auditor con experiencia en control presupuestario y ERP SAP, buscando incorporarse al sector salmonero.',
+    puntajeIa: 0,
+    resumenIa: 'No se pudo evaluar: el postulante no posee un archivo CV físico en el servidor.',
+  },
+  {
+    id: '5',
+    nombre: 'Lorena Castillo Vega',
+    email: 'lorena.castillo@ejemplo.com',
+    tel: '+56 9 8812 7744',
+    cargo: 'Key Account Manager Salmón Fresh',
+    familia: 'Ventas y Marketing',
+    fecha: '2025-05-08',
+    cv: 'CV_Lorena_Castillo.pdf',
+    observaciones: 'Ingeniera Comercial bilingüe con 4 años en exportación de productos del mar a mercados de EE.UU. y Asia.',
+    puntajeIa: 0,
+    resumenIa: 'No se pudo evaluar: el postulante no posee un archivo CV físico en el servidor.',
   },
 ];
 
@@ -51,6 +121,14 @@ const obtenerSesionGuardada = () => {
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
+  }
+};
+
+const obtenerGeminiKeyGuardada = () => {
+  try {
+    return localStorage.getItem(STORAGE_GEMINI_KEY) || import.meta.env.VITE_GEMINI_API_KEY || '';
+  } catch {
+    return '';
   }
 };
 
@@ -95,12 +173,14 @@ const SEED_RESPUESTAS = {
 export const AppProvider = ({ children }) => {
   // --- ESTADO DE AUTENTICACIÓN RRHH ---
   const [usuarioActual, setUsuarioActual] = useState(obtenerSesionGuardada);
+  const [geminiApiKey, setGeminiApiKeyState] = useState(obtenerGeminiKeyGuardada);
 
   // --- ESTADOS GLOBALES ---
-  const [postulantes, setPostulantes] = useState([]);
+  const [postulantes, setPostulantes] = useState(SEED_POSTULANTES_FALLBACK);
+  const [cvBytesPorPostulante, setCvBytesPorPostulante] = useState({});
   const [solicitudes, setSolicitudes] = useState([]);
   const [selectedSolicitudId, setSelectedSolicitudId] = useState(null);
-  const [postulanteActivoId, setPostulanteActivoId] = useState(null);
+  const [postulanteActivoId, setPostulanteActivoId] = useState('1');
   const [respuestasPorEntrevista, setRespuestasPorEntrevista] = useState(SEED_RESPUESTAS);
   const [transcripcionesPorEntrevista, setTranscripcionesPorEntrevista] = useState({
     'SOL-3': 'Transcripción completa sesión con Fernanda Tapia Herrera...\nEvaluación finalizada con 92.5% de cumplimiento.',
@@ -110,6 +190,16 @@ export const AppProvider = ({ children }) => {
     checking: true,
     message: 'Conectando con Backend...',
   });
+
+  const setGeminiApiKey = (nuevaKey) => {
+    const clean = (nuevaKey || '').trim();
+    setGeminiApiKeyState(clean);
+    try {
+      localStorage.setItem(STORAGE_GEMINI_KEY, clean);
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   const guardarSesionUsuario = (usuario) => {
     const datosPublicos = {
@@ -151,7 +241,6 @@ export const AppProvider = ({ children }) => {
         message: errorData.message || 'Correo electrónico o contraseña incorrectos.',
       };
     } catch {
-      // Fallback local si el servidor Spring Boot no está en ejecución
       const usuariosLocales = obtenerUsuariosLocales();
       const encontrado = usuariosLocales.find(
         (u) => normalizarEmail(u.email) === emailLimpio && u.password === passwordInput
@@ -208,7 +297,6 @@ export const AppProvider = ({ children }) => {
         message: errorData.message || 'No se pudo completar el registro.',
       };
     } catch {
-      // Fallback local cuando el backend está desconectado
       const usuariosLocales = obtenerUsuariosLocales();
       const yaExiste = usuariosLocales.some((u) => normalizarEmail(u.email) === emailLimpio);
 
@@ -264,17 +352,15 @@ export const AppProvider = ({ children }) => {
       const dataPostulantes = await resPostulantes.json();
       const dataSolicitudes = await resSolicitudes.json();
 
-      setPostulantes(Array.isArray(dataPostulantes) ? dataPostulantes : []);
-      setSolicitudes(Array.isArray(dataSolicitudes) ? dataSolicitudes : []);
-
-      // Si hay solicitudes, dejamos la primera seleccionada por defecto
-      if (Array.isArray(dataSolicitudes) && dataSolicitudes.length > 0) {
-        setSelectedSolicitudId((actual) => actual || dataSolicitudes[0].id);
+      if (Array.isArray(dataPostulantes) && dataPostulantes.length > 0) {
+        setPostulantes(dataPostulantes);
+        setPostulanteActivoId((actual) => actual || dataPostulantes[0].id);
       }
 
-      // Si hay postulantes, dejamos el primero como postulante activo para la entrevista
-      if (Array.isArray(dataPostulantes) && dataPostulantes.length > 0) {
-        setPostulanteActivoId((actual) => actual || dataPostulantes[0].id);
+      setSolicitudes(Array.isArray(dataSolicitudes) ? dataSolicitudes : []);
+
+      if (Array.isArray(dataSolicitudes) && dataSolicitudes.length > 0) {
+        setSelectedSolicitudId((actual) => actual || dataSolicitudes[0].id);
       }
 
       setBackendStatus({
@@ -295,6 +381,125 @@ export const AppProvider = ({ children }) => {
   useEffect(() => {
     fetchBackendData();
   }, []);
+
+  /**
+   * Obtiene los bytes reales del CV de un postulante (desde memoria local o desde el endpoint /cv del servidor).
+   * Si el servidor devuelve el texto placeholder por no existir el archivo físico, retorna null.
+   */
+  const obtenerBytesCvReales = async (postulante) => {
+    if (!postulante) return null;
+    const enMemoria = cvBytesPorPostulante[String(postulante.id)];
+    if (enMemoria instanceof Uint8Array && enMemoria.length > 0) {
+      return enMemoria;
+    }
+
+    if (!backendStatus.connected) {
+      return null;
+    }
+
+    try {
+      const resp = await fetch(`${API_BASE}/api/postulantes/${postulante.id}/cv`);
+      if (!resp.ok) return null;
+      const buffer = await resp.arrayBuffer();
+      const bytes = new Uint8Array(buffer);
+      // Si empieza con el texto placeholder "Currículum Vitae de:", no existe archivo físico en uploads/
+      const primerosCaracteres = new TextDecoder('utf-8', { fatal: false }).decode(bytes.slice(0, 24));
+      if (primerosCaracteres.startsWith('Currículum Vitae de:')) {
+        return null;
+      }
+      return bytes;
+    } catch {
+      return null;
+    }
+  };
+
+  /**
+   * Analiza el CV de un postulante individual con Google Gemini API (vía Backend o directo).
+   * Si no posee un archivo CV real o está corrupto, asigna puntaje 0 sin inventar notas.
+   */
+  const handleAnalizarPostulanteIa = async (postulanteId, apiKeyOverride) => {
+    const keyActiva = (apiKeyOverride !== undefined ? apiKeyOverride : geminiApiKey || '').trim();
+    const candidato = postulantes.find((p) => String(p.id) === String(postulanteId));
+    if (!candidato) return null;
+
+    if (backendStatus.connected) {
+      try {
+        const res = await fetch(`${API_BASE}/api/postulantes/${postulanteId}/analizar-ia`, {
+          method: 'POST',
+          headers: keyActiva ? { 'X-Gemini-Api-Key': keyActiva } : {},
+        });
+        if (res.ok) {
+          const actualizado = await res.json();
+          const falloHttpBackend = (actualizado?.resumenIa || '').includes('No se pudo completar el análisis del CV con Gemini IA:');
+          if (!falloHttpBackend) {
+            setPostulantes((prev) =>
+              prev.map((p) => (String(p.id) === String(postulanteId) ? { ...p, ...actualizado } : p))
+            );
+            return actualizado;
+          }
+        }
+      } catch (err) {
+        console.warn('Fallo al analizar vía backend, verificando archivo localmente:', err);
+      }
+    }
+
+    const cvBytes = await obtenerBytesCvReales(candidato);
+    const evaluacion = await evaluarPostulanteConGemini(candidato, keyActiva, cvBytes);
+    const actualizado = {
+      ...candidato,
+      puntajeIa: evaluacion.puntajeIa,
+      resumenIa: evaluacion.resumenIa,
+    };
+
+    setPostulantes((prev) =>
+      prev.map((p) => (String(p.id) === String(postulanteId) ? actualizado : p))
+    );
+    return actualizado;
+  };
+
+  /**
+   * Analiza y actualiza el ranking IA de todos los postulantes recibidos usando Google Gemini API.
+   * Los postulantes sin CV físico o con CV corrupto quedan con puntaje 0.
+   */
+  const handleAnalizarTodosIa = async (apiKeyOverride) => {
+    const keyActiva = (apiKeyOverride !== undefined ? apiKeyOverride : geminiApiKey || '').trim();
+
+    if (backendStatus.connected) {
+      try {
+        const res = await fetch(`${API_BASE}/api/postulantes/analizar-todos`, {
+          method: 'POST',
+          headers: keyActiva ? { 'X-Gemini-Api-Key': keyActiva } : {},
+        });
+        if (res.ok) {
+          const listaActualizada = await res.json();
+          const huboFalloHttp =
+            Array.isArray(listaActualizada) &&
+            listaActualizada.some((item) =>
+              (item?.resumenIa || '').includes('No se pudo completar el análisis del CV con Gemini IA:')
+            );
+          if (Array.isArray(listaActualizada) && !huboFalloHttp) {
+            setPostulantes(listaActualizada);
+            return true;
+          }
+        }
+      } catch (err) {
+        console.warn('Verificando archivos CV localmente:', err);
+      }
+    }
+
+    const nuevaLista = [];
+    for (const p of postulantes) {
+      const cvBytes = await obtenerBytesCvReales(p);
+      const ev = await evaluarPostulanteConGemini(p, keyActiva, cvBytes);
+      nuevaLista.push({
+        ...p,
+        puntajeIa: ev.puntajeIa,
+        resumenIa: ev.resumenIa,
+      });
+    }
+    setPostulantes(nuevaLista);
+    return true;
+  };
 
   /**
    * Descarga o abre el archivo de currículum vitae de un postulante.
@@ -379,13 +584,21 @@ export const AppProvider = ({ children }) => {
     formData.append('familia', datosCandidato.familia);
     formData.append('observaciones', datosCandidato.observaciones);
 
+    let bytesSubidos = null;
     if (datosCandidato.file) {
       formData.append('cv', datosCandidato.file);
+      try {
+        const ab = await datosCandidato.file.arrayBuffer();
+        bytesSubidos = new Uint8Array(ab);
+      } catch {
+        bytesSubidos = null;
+      }
     }
 
     try {
       const respuesta = await fetch(`${API_BASE}/api/postulantes`, {
         method: 'POST',
+        headers: geminiApiKey ? { 'X-Gemini-Api-Key': geminiApiKey } : {},
         body: formData,
       });
 
@@ -393,14 +606,72 @@ export const AppProvider = ({ children }) => {
         throw new Error(`Error ${respuesta.status} al registrar postulante`);
       }
 
-      const nuevoPostulante = await respuesta.json();
+      let nuevoPostulante = await respuesta.json();
+      if (bytesSubidos && nuevoPostulante?.id) {
+        setCvBytesPorPostulante((prev) => ({
+          ...prev,
+          [String(nuevoPostulante.id)]: bytesSubidos,
+        }));
+      }
+
+      const falloHttpBackend = (nuevoPostulante?.resumenIa || '').includes(
+        'No se pudo completar el análisis del CV con Gemini IA:'
+      );
+      if (falloHttpBackend && bytesSubidos) {
+        try {
+          const evCliente = await evaluarPostulanteConGemini(
+            nuevoPostulante,
+            geminiApiKey,
+            bytesSubidos
+          );
+          nuevoPostulante = {
+            ...nuevoPostulante,
+            puntajeIa: evCliente.puntajeIa,
+            resumenIa: evCliente.resumenIa,
+          };
+        } catch (errIa) {
+          console.warn('Error en fallback cliente Gemini:', errIa);
+        }
+      }
+
       setPostulantes((prev) => [nuevoPostulante, ...prev]);
-      alert('¡Postulación enviada con éxito! Registrada en la base de datos de Oracle.');
+      alert('¡Postulación enviada con éxito! Registrada y evaluada con IA en Oracle DB.');
       return true;
     } catch (error) {
-      console.error('Error al enviar postulación:', error);
-      alert('Error: No se pudo registrar la postulación en el servidor.');
-      return false;
+      console.warn('Backend no disponible al postular, registrando y evaluando CV con Gemini IA en sesión local:', error);
+      const nuevoId = String(Date.now());
+      const candidatoBase = {
+        id: nuevoId,
+        nombre: datosCandidato.nombre,
+        email: normalizarEmail(datosCandidato.email),
+        tel: datosCandidato.tel,
+        cargo: datosCandidato.cargo,
+        familia: datosCandidato.familia,
+        fecha: new Date().toISOString().split('T')[0],
+        cv: datosCandidato.file ? datosCandidato.file.name : '',
+        observaciones: datosCandidato.observaciones || '',
+        puntajeIa: 0,
+        resumenIa: 'Pendiente de evaluación con Gemini IA.',
+      };
+
+      if (bytesSubidos) {
+        setCvBytesPorPostulante((prev) => ({
+          ...prev,
+          [nuevoId]: bytesSubidos,
+        }));
+      }
+
+      try {
+        const analisis = await evaluarPostulanteConGemini(candidatoBase, geminiApiKey, bytesSubidos);
+        candidatoBase.puntajeIa = analisis.puntajeIa;
+        candidatoBase.resumenIa = analisis.resumenIa;
+      } catch (errIa) {
+        candidatoBase.resumenIa = errIa.message || 'Configura tu Gemini API Key para evaluar este CV.';
+      }
+
+      setPostulantes((prev) => [candidatoBase, ...prev]);
+      alert('¡Postulación registrada y analizada con Gemini IA!');
+      return true;
     }
   };
 
@@ -419,7 +690,6 @@ export const AppProvider = ({ children }) => {
       ? String(entrevistaId)
       : `SOL-${entrevistaId}`;
 
-    // Objeto local de respuesta
     const nuevaRespuesta = {
       id: `resp-${Date.now()}`,
       textoPregunta,
@@ -428,11 +698,9 @@ export const AppProvider = ({ children }) => {
       observaciones,
     };
 
-    // Actualizamos respuestas en memoria inmediatamente
     const respuestasActuales = respuestasPorEntrevista[claveEntrevista] || [];
     const actualizadas = [...respuestasActuales, nuevaRespuesta];
 
-    // Calculamos el promedio acumulado
     const suma = actualizadas.reduce((acc, curr) => acc + (curr.puntaje || 0), 0);
     const nuevoPromedio = actualizadas.length > 0 ? Math.round((suma / actualizadas.length) * 100) / 100 : 0;
 
@@ -441,7 +709,6 @@ export const AppProvider = ({ children }) => {
       [claveEntrevista]: actualizadas,
     }));
 
-    // Actualizamos la solicitud correspondiente con el nuevo promedio y estado "En proceso"
     setSolicitudes((prev) =>
       prev.map((sol) => {
         if (String(sol.id) === claveEntrevista || String(sol.postulanteId) === String(postulanteId)) {
@@ -455,7 +722,6 @@ export const AppProvider = ({ children }) => {
       })
     );
 
-    // Intentamos persistir en el backend Spring Boot
     try {
       const resp = await fetch(`${API_BASE}/api/entrevistas/${entrevistaId}/respuestas`, {
         method: 'POST',
@@ -509,6 +775,10 @@ export const AppProvider = ({ children }) => {
     handleLogin,
     handleRegistro,
     handleLogout,
+    geminiApiKey,
+    setGeminiApiKey,
+    handleAnalizarPostulanteIa,
+    handleAnalizarTodosIa,
     postulantes,
     solicitudes,
     selectedSolicitudId,

@@ -18,3 +18,7 @@ spring:
     properties:
       hibernate:
         format_sql: true
+
+gemini:
+  api-key: ${GEMINI_API_KEY:}
+  model: gemini-2.5-flash
