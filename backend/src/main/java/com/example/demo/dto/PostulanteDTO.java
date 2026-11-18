@@ -19,4 +19,6 @@ public class PostulanteDTO {
     private String fecha;
     private String cv;
     private String observaciones;
+    private Integer puntajeIa;
+    private String resumenIa;
 }
