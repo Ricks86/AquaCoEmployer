@@ -7,7 +7,7 @@ spring:
       max-file-size: 15MB
       max-request-size: 15MB
   datasource:
-    url: jdbc:oracle:thin:@aquacoemployer_high?TNS_ADMIN=${TNS_ADMIN:C:\Users\nikki\OneDrive\Desktop\AquaCoEmployer\backend\wallet}
+    url: jdbc:oracle:thin:@aquacoemployer_high?TNS_ADMIN=${TNS_ADMIN:${user.home}/.oracle_wallet_sac}
     username: dev_Aqua
     password: "NoSoyUnSalmon114#"
     driver-class-name: oracle.jdbc.OracleDriver
