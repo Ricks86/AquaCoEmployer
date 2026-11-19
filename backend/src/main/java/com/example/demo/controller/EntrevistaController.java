@@ -2,17 +2,21 @@ package com.example.demo.controller;
 
 import com.example.demo.Model.Entrevista;
 import com.example.demo.Model.RespuestaEntrevista;
+import com.example.demo.dto.AnalisisAudioResponseDTO;
 import com.example.demo.dto.CrearRespuestaRequest;
 import com.example.demo.dto.EntrevistaDetalleDTO;
 import com.example.demo.dto.RespuestaEntrevistaDTO;
 import com.example.demo.repositories.EntrevistaRepository;
 import com.example.demo.repositories.RespuestaEntrevistaRepository;
+import com.example.demo.service.GeminiEntrevistaService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
@@ -29,6 +33,29 @@ public class EntrevistaController {
 
     private final EntrevistaRepository entrevistaRepository;
     private final RespuestaEntrevistaRepository respuestaEntrevistaRepository;
+    private final GeminiEntrevistaService geminiEntrevistaService;
+
+    /**
+     * POST /api/entrevistas/analizar-audio
+     * Analiza el fragmento de audio de una respuesta de entrevista mediante Gemini IA,
+     * obteniendo transcripción diarizada ([Evaluador]: y [Candidato]:), puntaje sugerido (0.00 a 1.00),
+     * evaluación breve y pregunta de refuerzo si el puntaje es menor a 0.60.
+     */
+    @PostMapping(value = "/analizar-audio", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<AnalisisAudioResponseDTO> analizarAudio(
+            @RequestParam("audio") MultipartFile audio,
+            @RequestParam(value = "textoPregunta", required = false, defaultValue = "") String textoPregunta,
+            @RequestParam(value = "respuestaEsperada", required = false, defaultValue = "") String respuestaEsperada,
+            @RequestParam(value = "contextoPrevio", required = false) String contextoPrevio,
+            @RequestHeader(value = "X-Gemini-Api-Key", required = false) String apiKey) {
+
+        log.info("Analizando audio de entrevista para pregunta: '{}'", textoPregunta);
+
+        AnalisisAudioResponseDTO resultado = geminiEntrevistaService.analizarAudioPregunta(
+                audio, textoPregunta, respuestaEsperada, contextoPrevio, apiKey);
+
+        return ResponseEntity.ok(resultado);
+    }
 
     /**
      * POST /api/entrevistas/{entrevistaId}/respuestas

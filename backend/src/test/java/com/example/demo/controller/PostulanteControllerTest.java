@@ -8,6 +8,7 @@ import com.example.demo.dto.PostulanteDTO;
 import com.example.demo.repositories.CargoRepository;
 import com.example.demo.repositories.FamiliaRepository;
 import com.example.demo.repositories.PostulanteRepository;
+import com.example.demo.service.GeminiCvService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -35,6 +36,9 @@ class PostulanteControllerTest {
 
     @Mock
     private FamiliaRepository familiaRepository;
+
+    @Mock
+    private GeminiCvService geminiCvService;
 
     @InjectMocks
     private PostulanteController postulanteController;
@@ -85,19 +89,23 @@ class PostulanteControllerTest {
         when(familiaRepository.findByNombreIgnoreCase("Operaciones")).thenReturn(Optional.of(familia));
         when(cargoRepository.findByNombreIgnoreCase("Supervisor de Centro")).thenReturn(Optional.of(cargo));
         when(postulanteRepository.save(any(Postulante.class))).thenReturn(postulante);
+        when(geminiCvService.evaluarCandidato(any(Postulante.class), any(), any(), any()))
+                .thenReturn(new GeminiCvService.ResultadoAnalisisIa(85, "Buen candidato"));
 
-        ResponseEntity<PostulanteDTO> response = postulanteController.createPostulante(
+        ResponseEntity<?> response = postulanteController.createPostulante(
                 "Diego Valenzuela",
                 "diego@aquachile.cl",
                 "+56987654321",
                 "Supervisor de Centro",
                 "Operaciones",
                 "Experiencia en centros mar",
+                null,
                 null
         );
 
         assertNotNull(response.getBody());
-        assertEquals("Diego Valenzuela", response.getBody().getNombre());
+        assertTrue(response.getBody() instanceof PostulanteDTO);
+        assertEquals("Diego Valenzuela", ((PostulanteDTO) response.getBody()).getNombre());
         verify(familiaRepository, times(1)).findByNombreIgnoreCase("Operaciones");
         verify(cargoRepository, times(1)).findByNombreIgnoreCase("Supervisor de Centro");
         verify(postulanteRepository, times(1)).save(any(Postulante.class));
