@@ -1,4 +1,4 @@
-# 🛡️ Sistema de Apoyo y Contratación (SAC) - AquaChile
+# 🛡️ AquaCoEmployer - AquaChile
 ### Plataforma Web Full-Stack de Selección, Agendamiento y Asistencia en Entrevistas Psicolaborales con IA
 
 ## 📌 1. Problemática del Proyecto 
