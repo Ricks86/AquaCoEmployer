@@ -29,4 +29,11 @@ public class SolicitudDTO {
     private String cv;
     private Double puntajePromedio;
     private String transcripcionCompleta;
+    private String fechaHoraCita;
+    private Integer duracionMinutos;
+    private String modalidadCita;
+    private String enlaceMeetUbicacion;
+    private String googleCalendarUrl;
+    private Boolean correoNotificado;
+    private String mensajeNotificacion;
 }

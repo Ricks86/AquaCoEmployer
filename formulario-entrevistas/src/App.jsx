@@ -11,6 +11,7 @@ import PortalPostulacionView from './views/PortalPostulacionView';
 import GuiaEntrevistaView from './views/GuiaEntrevistaView';
 import PostulantesEntrevistadosView from './views/PostulantesEntrevistadosView';
 import DetalleEntrevistaView from './views/DetalleEntrevistaView';
+import AgendaCitasView from './views/AgendaCitasView';
 import LoginView from './views/LoginView';
 import RegistroView from './views/RegistroView';
 
@@ -84,6 +85,7 @@ function App() {
             <Route path="solicitudes/nueva" element={<NuevaSolicitudView />} />
             <Route path="solicitudes/:id" element={<DetalleEvaluacionView />} />
             <Route path="nueva-solicitud" element={<NuevaSolicitudView />} />
+            <Route path="agenda" element={<AgendaCitasView />} />
             <Route path="evaluacion" element={<DetalleEvaluacionView />} />
             <Route path="evaluacion/:id" element={<DetalleEvaluacionView />} />
 

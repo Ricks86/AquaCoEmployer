@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { ArrowLeft, UserCheck, ClipboardCheck, Download, Save } from 'lucide-react';
+import { ArrowLeft, UserCheck, ClipboardCheck, Download, Save, Calendar, ExternalLink } from 'lucide-react';
 import StatusBadge from '../components/StatusBadge';
 import { useApp } from '../context/AppContext';
+import { formatearFechaHoraCita } from '../agendaCitas';
 import { enviarCorreo } from '../services/resendService';
 import { plantillaDictamenEvaluacion } from '../templates/emailTemplates';
 
@@ -224,6 +225,46 @@ const DetalleEvaluacionView = () => {
               </div>
             </div>
 
+            {/* Bloque de Cita Google Calendar + Resend */}
+            <div className="bg-violet-50/70 border border-violet-200 rounded-lg p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <div className="text-[10px] font-bold text-violet-800 uppercase tracking-wider flex items-center gap-1.5">
+                  <Calendar className="w-3.5 h-3.5 text-violet-600" />
+                  <span>Cita de Entrevista (Google Calendar)</span>
+                </div>
+                <Link
+                  to={`/agenda?solicitudId=${solicitud.id}`}
+                  className="text-[11px] font-bold text-violet-700 hover:text-violet-900 underline"
+                >
+                  {solicitud.fechaHoraCita ? 'Reprogramar' : 'Agendar cita'}
+                </Link>
+              </div>
+              {solicitud.fechaHoraCita ? (
+                <div className="space-y-1.5 text-[11px] text-slate-700">
+                  <div className="font-semibold text-slate-900">
+                    {formatearFechaHoraCita(solicitud.fechaHoraCita)}
+                  </div>
+                  <div>{solicitud.modalidadCita || 'Online (Google Meet)'}</div>
+                  {solicitud.googleCalendarUrl && (
+                    <a
+                      href={solicitud.googleCalendarUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-violet-600 hover:bg-violet-700 text-white font-semibold text-[11px] transition-colors mt-1"
+                    >
+                      <Calendar className="w-3 h-3" />
+                      <span>Ver en Google Calendar</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                </div>
+              ) : (
+                <div className="text-[11px] text-slate-500">
+                  Aún sin cita programada en Google Calendar.
+                </div>
+              )}
+            </div>
+
             {/* Botón Descargar CV */}
             <button
               type="button"
@@ -257,9 +298,10 @@ const DetalleEvaluacionView = () => {
                 onChange={(e) => setEstado(e.target.value)}
                 className="w-full py-2 px-3 border border-slate-300 rounded-md text-xs text-slate-800 focus:outline-none focus:border-teal-500 bg-white"
               >
-                <option value="Pendiente">Pendiente (Por agendar)</option>
-                <option value="En proceso">En proceso (Entrevista o batería rendida)</option>
-                <option value="Finalizada">Finalizada (Apto / Informe listo)</option>
+                <option value="Por agendar">Por agendar</option>
+                <option value="Agendado">Agendado (Cita programada en Calendar)</option>
+                <option value="En evaluación">En evaluación (Entrevista o batería rendida)</option>
+                <option value="Finalizado">Finalizado (Apto / Informe listo)</option>
               </select>
             </div>
 

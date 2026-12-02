@@ -6,6 +6,7 @@ import {
   FileText,
   FilePlus,
   FileCheck,
+  Calendar,
   Mic,
   UserCheck,
   FileBarChart,
@@ -42,6 +43,7 @@ const Sidebar = () => {
   const grupo2 = [
     { to: '/solicitudes', label: 'Listado Solicitudes', icon: FileText, end: true },
     { to: '/nueva-solicitud', label: '+ Nueva Solicitud', icon: FilePlus },
+    { to: '/agenda', label: 'Agenda Google Calendar', icon: Calendar },
     { to: rutaEvaluacion, label: 'Detalle Evaluación', icon: FileCheck },
   ];
 
