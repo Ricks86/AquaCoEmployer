@@ -6,6 +6,7 @@ import com.example.demo.repositories.CargoRepository;
 import com.example.demo.repositories.FamiliaRepository;
 import com.example.demo.repositories.PostulanteRepository;
 import com.example.demo.service.GeminiCvService;
+import com.example.demo.service.ResendEmailService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.FileSystemResource;
@@ -36,6 +37,7 @@ public class PostulanteController {
     private final CargoRepository cargoRepository;
     private final FamiliaRepository familiaRepository;
     private final GeminiCvService geminiCvService;
+    private final ResendEmailService resendEmailService;
 
     private static final String UPLOAD_DIR = "uploads";
 
@@ -57,7 +59,8 @@ public class PostulanteController {
             @RequestParam("familia") String familiaNombre,
             @RequestParam(value = "observaciones", required = false) String observaciones,
             @RequestParam(value = "cv", required = false) MultipartFile cvFile,
-            @RequestHeader(value = "X-Gemini-Api-Key", required = false) String apiKeyHeader) {
+            @RequestHeader(value = "X-Gemini-Api-Key", required = false) String apiKeyHeader,
+            @RequestHeader(value = "X-Resend-Api-Key", required = false) String resendApiKeyHeader) {
 
         log.info("Registrando nuevo postulante en BD: {}", nombre);
 
@@ -115,6 +118,14 @@ public class PostulanteController {
 
         Postulante guardado = postulanteRepository.save(p);
         log.info("Postulante guardado con ID {} y Puntaje IA {} en Oracle DB", guardado.getId(), guardado.getPuntajeIa());
+
+        if (guardado.getEmail() != null && !guardado.getEmail().isBlank()) {
+            ResendEmailService.ResultadoEnvioCita resultadoCorreo =
+                    resendEmailService.notificarPostulacionRecibida(guardado, resendApiKeyHeader);
+            if (!resultadoCorreo.correoEnviado()) {
+                log.info("Confirmación por correo no enviada al postular: {}", resultadoCorreo.mensaje());
+            }
+        }
 
         return ResponseEntity.ok(toDTO(guardado));
     }

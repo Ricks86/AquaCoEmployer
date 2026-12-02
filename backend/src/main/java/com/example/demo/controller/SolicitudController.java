@@ -13,8 +13,10 @@ import com.example.demo.repositories.PostulanteRepository;
 import com.example.demo.service.ResendEmailService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -79,6 +81,9 @@ public class SolicitudController {
             @RequestHeader(value = "X-Resend-Api-Key", required = false) String resendApiKeyHeader) {
 
         Long numericId = parseId(id);
+        if (req.getFechaHoraCita() == null || req.getFechaHoraCita().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La fecha y hora de la cita es obligatoria");
+        }
         log.info("Agendando cita en Google Calendar y notificando vía Resend para solicitud ID: {}", numericId);
 
         Entrevista entrevista = entrevistaRepository.findById(numericId)
@@ -119,7 +124,8 @@ public class SolicitudController {
     @PutMapping("/{id}")
     public ResponseEntity<SolicitudDTO> updateEvaluacion(
             @PathVariable String id,
-            @RequestBody ActualizarEvaluacionRequest req) {
+            @RequestBody ActualizarEvaluacionRequest req,
+            @RequestHeader(value = "X-Resend-Api-Key", required = false) String resendApiKeyHeader) {
 
         Long numericId = parseId(id);
         log.info("Actualizando evaluación de solicitud ID: {}", numericId);
@@ -150,14 +156,32 @@ public class SolicitudController {
         }
 
         Entrevista actualizada = entrevistaRepository.save(entrevista);
-        return ResponseEntity.ok(toDTO(actualizada, null));
+
+        String mensajeNotificacion = null;
+        boolean debeNotificar = !Boolean.FALSE.equals(req.getNotificarCandidato());
+        String estadoFinal = actualizada.getEstado();
+        if (debeNotificar && ("Aprobado".equalsIgnoreCase(estadoFinal) || "Rechazado".equalsIgnoreCase(estadoFinal))) {
+            ResendEmailService.ResultadoEnvioCita resultado =
+                    resendEmailService.notificarDictamenFinal(actualizada, resendApiKeyHeader);
+            mensajeNotificacion = resultado.mensaje();
+            if (resultado.correoEnviado()) {
+                actualizada.setCorreoNotificado(true);
+                actualizada = entrevistaRepository.save(actualizada);
+            }
+        }
+
+        return ResponseEntity.ok(toDTO(actualizada, mensajeNotificacion));
     }
 
     private Long parseId(String idStr) {
-        if (idStr.toUpperCase().startsWith("SOL-")) {
-            return Long.parseLong(idStr.substring(4));
+        try {
+            if (idStr != null && idStr.toUpperCase().startsWith("SOL-")) {
+                return Long.parseLong(idStr.substring(4));
+            }
+            return Long.parseLong(idStr);
+        } catch (NumberFormatException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "ID de solicitud inválido: " + idStr);
         }
-        return Long.parseLong(idStr);
     }
 
     private SolicitudDTO toDTO(Entrevista e, String mensajeNotificacion) {
@@ -171,7 +195,7 @@ public class SolicitudController {
                         ? p.getCargo().getFamilia().getNombre() : "")
                 .fecha(e.getFecha() != null ? e.getFecha().toLocalDate().toString() : "")
                 .responsable(e.getEvaluador() != null ? e.getEvaluador().getNombre() : "Psic. Valeria Lagos")
-                .estado(e.getEstado() != null ? e.getEstado() : "Pendiente")
+                .estado(e.getEstado() != null ? e.getEstado() : "Por agendar")
                 .comentarios(e.getComentarios() != null ? e.getComentarios() : "")
                 .fechaEvaluacion(e.getFechaEvaluacion())
                 .criterioCompetencias(e.getCriterioCompetencias() != null ? e.getCriterioCompetencias() : false)

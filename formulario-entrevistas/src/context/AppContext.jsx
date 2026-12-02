@@ -4,6 +4,12 @@ import { evaluarPostulanteConGemini } from '../rankingIa';
 import { generarGoogleCalendarUrl, formatearFechaHoraCita } from '../agendaCitas';
 import { enviarCorreo } from '../services/resendService';
 import { plantillaCitacionEntrevista } from '../templates/emailTemplates';
+import {
+  DEFAULT_USUARIOS_LOCALES,
+  SEED_POSTULANTES_FALLBACK,
+  SEED_SOLICITUDES_FALLBACK,
+  SEED_RESPUESTAS,
+} from '../data/seedFallback';
 
 /**
  * CONTEXTO GLOBAL DE LA APLICACIÓN (AppContext.jsx)
@@ -26,84 +32,6 @@ const STORAGE_USER_KEY = 'aquachile_usuario_rrhh';
 const STORAGE_LOCAL_USERS_KEY = 'aquachile_usuarios_locales';
 const STORAGE_GEMINI_KEY = 'aquachile_gemini_api_key';
 const STORAGE_RESEND_KEY = 'aquachile_resend_api_key';
-
-const DEFAULT_USUARIOS_LOCALES = [
-  {
-    id: 1,
-    nombre: 'Psic. Valeria Lagos',
-    email: 'valeria.lagos@aquachile.com',
-    cargo: 'Psicóloga Laboral',
-    password: 'aquachile123',
-  },
-];
-
-const SEED_POSTULANTES_FALLBACK = [
-  {
-    id: '1',
-    nombre: 'Camila Morales Sepúlveda',
-    email: 'camila.morales@ejemplo.com',
-    tel: '+56 9 8452 1190',
-    cargo: 'Desarrollador Full Stack Senior',
-    familia: 'Tecnología/TI',
-    fecha: '2025-05-01',
-    cv: 'CV_Camila_Morales_2025.pdf',
-    observaciones: 'Ingeniera en Informática con 5 años de experiencia en React, Spring Boot, microservicios y bases de datos Oracle.',
-    puntajeIa: 0,
-    resumenIa: 'No se pudo evaluar: el postulante no posee un archivo CV físico en el servidor.',
-  },
-  {
-    id: '2',
-    nombre: 'Rodrigo Alarcón Silva',
-    email: 'rodrigo.alarcon@ejemplo.com',
-    tel: '+56 9 7611 3499',
-    cargo: 'Supervisor de Centro de Cultivo',
-    familia: 'Operaciones y Logística',
-    fecha: '2025-05-03',
-    cv: 'CV_Rodrigo_Alarcon.pdf',
-    observaciones: 'Ingeniero en Acuicultura con experiencia en manejo de jaulas, control de oxigenación y liderazgo de turnos en centros del sur.',
-    puntajeIa: 0,
-    resumenIa: 'No se pudo evaluar: el postulante no posee un archivo CV físico en el servidor.',
-  },
-  {
-    id: '3',
-    nombre: 'Fernanda Tapia Herrera',
-    email: 'fernanda.tapia@ejemplo.com',
-    tel: '+56 9 9123 4567',
-    cargo: 'Analista de Clima y Cultura',
-    familia: 'Recursos Humanos',
-    fecha: '2025-04-26',
-    cv: 'CV_Fernanda_Tapia.pdf',
-    observaciones: 'Psicóloga organizacional especializada en encuestas de clima laboral, bienestar en plantas productivas y desarrollo organizacional.',
-    puntajeIa: 0,
-    resumenIa: 'No se pudo evaluar: el postulante no posee un archivo CV físico en el servidor.',
-  },
-  {
-    id: '4',
-    nombre: 'Ignacio Valenzuela Soto',
-    email: 'ignacio.v@ejemplo.com',
-    tel: '+56 9 6554 9901',
-    cargo: 'Auditor Interno de Costos',
-    familia: 'Finanzas y Contabilidad',
-    fecha: '2025-05-04',
-    cv: 'CV_Ignacio_Valenzuela.pdf',
-    observaciones: 'Contador Auditor con experiencia en control presupuestario y ERP SAP, buscando incorporarse al sector salmonero.',
-    puntajeIa: 0,
-    resumenIa: 'No se pudo evaluar: el postulante no posee un archivo CV físico en el servidor.',
-  },
-  {
-    id: '5',
-    nombre: 'Lorena Castillo Vega',
-    email: 'lorena.castillo@ejemplo.com',
-    tel: '+56 9 8812 7744',
-    cargo: 'Key Account Manager Salmón Fresh',
-    familia: 'Ventas y Marketing',
-    fecha: '2025-05-08',
-    cv: 'CV_Lorena_Castillo.pdf',
-    observaciones: 'Ingeniera Comercial bilingüe con 4 años en exportación de productos del mar a mercados de EE.UU. y Asia.',
-    puntajeIa: 0,
-    resumenIa: 'No se pudo evaluar: el postulante no posee un archivo CV físico en el servidor.',
-  },
-];
 
 const obtenerUsuariosLocales = () => {
   try {
@@ -142,101 +70,6 @@ const obtenerResendKeyGuardada = () => {
   } catch {
     return '';
   }
-};
-
-const SEED_SOLICITUDES_FALLBACK = [
-  {
-    id: 'SOL-1',
-    postulanteId: '1',
-    nombre: 'Camila Morales Sepúlveda',
-    email: 'camila.morales@ejemplo.com',
-    tel: '+56 9 8452 1190',
-    cargo: 'Desarrollador Full Stack Senior',
-    familia: 'Tecnología/TI',
-    fecha: '2025-05-02',
-    responsable: 'Psic. Valeria Lagos',
-    estado: 'En evaluación',
-    comentarios: 'Postulante demuestra sólidos rasgos de pensamiento abstracto y autonomía técnica.',
-    fechaEvaluacion: '2025-05-06',
-    criterioCompetencias: true,
-    criterioZulliger: true,
-    criterioReferencias: true,
-    criterioFitCultural: false,
-    cv: 'CV_Camila_Morales_2025.pdf',
-  },
-  {
-    id: 'SOL-2',
-    postulanteId: '2',
-    nombre: 'Rodrigo Alarcón Silva',
-    email: 'rodrigo.alarcon@ejemplo.com',
-    tel: '+56 9 7611 3499',
-    cargo: 'Supervisor de Centro de Cultivo',
-    familia: 'Operaciones y Logística',
-    fecha: '2025-05-04',
-    responsable: 'Psic. Valeria Lagos',
-    estado: 'Por agendar',
-    comentarios: 'Pendiente programar entrevista psicolaboral con jefatura de operaciones.',
-    fechaEvaluacion: '',
-    criterioCompetencias: false,
-    criterioZulliger: false,
-    criterioReferencias: false,
-    criterioFitCultural: false,
-    cv: 'CV_Rodrigo_Alarcon.pdf',
-  },
-  {
-    id: 'SOL-3',
-    postulanteId: '3',
-    nombre: 'Fernanda Tapia Herrera',
-    email: 'fernanda.tapia@ejemplo.com',
-    tel: '+56 9 9123 4567',
-    cargo: 'Analista de Clima y Cultura',
-    familia: 'Recursos Humanos',
-    fecha: '2025-04-28',
-    responsable: 'Psic. Valeria Lagos',
-    estado: 'Finalizado',
-    comentarios: 'Candidata idónea. Excelente dominio de herramientas de medición de clima organizacional.',
-    fechaEvaluacion: '2025-04-30',
-    criterioCompetencias: true,
-    criterioZulliger: true,
-    criterioReferencias: true,
-    criterioFitCultural: true,
-    cv: 'CV_Fernanda_Tapia.pdf',
-  },
-];
-
-/**
- * Datos semilla iniciales de respuestas evaluadas para garantizar que las vistas
- * de resultados (/entrevistados y /detalle-entrevista) muestren información rica y consistente.
- */
-const SEED_RESPUESTAS = {
-  'SOL-3': [
-    {
-      id: 'resp-seed-1',
-      textoPregunta: '¿Qué metodología utilizas para diagnosticar focos de desgaste o desmotivación en faenas operativas?',
-      transcripcionFragmento:
-        'Aplico encuestas de pulso semanales breves de 3 preguntas, complementadas con reuniones uno a uno quincenales en terreno con los jefes de turno para detectar roces tempranos.',
-      puntaje: 0.95,
-      observaciones: 'Excelente enfoque cuantitativo y cualitativo. Alta empatía con operarios en turnos rotativos.',
-    },
-    {
-      id: 'resp-seed-2',
-      textoPregunta: '¿Podrías relatar una situación donde tuviste que alcanzar un objetivo crítico bajo alta presión?',
-      transcripcionFragmento:
-        'Durante una huelga de transporte que retrasó el traslado de personal, reorganicé los turnos con los supervisores asegurando alimentación y descanso digno sin paralizar la planta de procesos.',
-      puntaje: 0.90,
-      observaciones: 'Capacidad de resolución pacífica y madurez ante situaciones imprevistas de alta tensión.',
-    },
-  ],
-  'SOL-1': [
-    {
-      id: 'resp-seed-3',
-      textoPregunta: '¿Cómo estructuras la arquitectura de una aplicación desacoplada (Spring Boot + React)?',
-      transcripcionFragmento:
-        'Separando estrictamente las entidades de base de datos de los DTOs de transferencia para evitar exponer el modelo interno. En React utilizo Context API o Zustand para evitar prop drilling y consumo con Axios o Fetch nativo.',
-      puntaje: 0.88,
-      observaciones: 'Sólida base técnica en desarrollo full stack y buenas prácticas de desacoplamiento.',
-    },
-  ],
 };
 
 /**
@@ -629,7 +462,10 @@ export const AppProvider = ({ children }) => {
     try {
       const respuesta = await fetch(`${API_BASE}/api/solicitudes/${solicitudId}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(resendApiKey ? { 'X-Resend-Api-Key': resendApiKey } : {}),
+        },
         body: JSON.stringify(datosEvaluacion),
       });
 
@@ -645,7 +481,10 @@ export const AppProvider = ({ children }) => {
         )
       );
 
-      alert('¡Evaluación y estado actualizados correctamente en la base de datos!');
+      const detalleNotif = solicitudActualizada?.mensajeNotificacion
+        ? `\n${solicitudActualizada.mensajeNotificacion}`
+        : '';
+      alert(`¡Evaluación y estado actualizados correctamente en la base de datos!${detalleNotif}`);
       return true;
     } catch (error) {
       console.error('Error al actualizar evaluación:', error);
@@ -678,9 +517,13 @@ export const AppProvider = ({ children }) => {
     }
 
     try {
+      const headersPortal = {};
+      if (geminiApiKey) headersPortal['X-Gemini-Api-Key'] = geminiApiKey;
+      if (resendApiKey) headersPortal['X-Resend-Api-Key'] = resendApiKey;
+
       const respuesta = await fetch(`${API_BASE}/api/postulantes`, {
         method: 'POST',
-        headers: geminiApiKey ? { 'X-Gemini-Api-Key': geminiApiKey } : {},
+        headers: headersPortal,
         body: formData,
       });
 
@@ -796,7 +639,7 @@ export const AppProvider = ({ children }) => {
         if (String(sol.id) === claveEntrevista || String(sol.postulanteId) === String(postulanteId)) {
           return {
             ...sol,
-            estado: 'En proceso',
+            estado: 'En evaluación',
             puntajePromedio: nuevoPromedio,
           };
         }
@@ -883,7 +726,21 @@ export const AppProvider = ({ children }) => {
             'Cita programada en Google Calendar y estado actualizado a Agendado.',
         };
       }
+
+      const errorData = await respuesta.json().catch(() => ({}));
+      return {
+        ok: false,
+        mensaje:
+          errorData.message ||
+          `Error HTTP ${respuesta.status} al agendar la cita en el servidor.`,
+      };
     } catch (err) {
+      if (backendStatus.connected) {
+        return {
+          ok: false,
+          mensaje: `No se pudo comunicar con el backend: ${err.message}`,
+        };
+      }
       console.warn('Agendando cita en sesión local con enlace oficial de Google Calendar:', err);
     }
 

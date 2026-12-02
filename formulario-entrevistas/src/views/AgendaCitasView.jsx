@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Calendar,
@@ -9,6 +9,7 @@ import {
   ExternalLink,
   KeyRound,
   CheckCircle2,
+  AlertCircle,
   Send,
   Loader2,
   FileCheck,
@@ -69,35 +70,41 @@ const AgendaCitasView = () => {
   const [feedbackBanner, setFeedbackBanner] = useState(null);
 
   const solicitudActiva = solicitudes.find((s) => String(s.id) === String(selectedSolId));
-  const postulanteAsociado = solicitudActiva
-    ? postulantes.find((p) => String(p.id) === String(solicitudActiva.postulanteId))
-    : null;
 
-  const correoActual =
-    emailDestinatario ||
-    solicitudActiva?.email ||
-    postulanteAsociado?.email ||
-    '';
+  const sincronizarCamposSolicitud = (sol) => {
+    if (!sol) return;
+    const post = postulantes.find((p) => String(p.id) === String(sol.postulanteId));
+    if (sol.fechaHoraCita) setFechaHoraCita(sol.fechaHoraCita);
+    if (sol.duracionMinutos) setDuracionMinutos(sol.duracionMinutos);
+    if (sol.modalidadCita) setModalidadCita(sol.modalidadCita);
+    if (sol.enlaceMeetUbicacion) setEnlaceMeetUbicacion(sol.enlaceMeetUbicacion);
+    setEmailDestinatario(sol.email || post?.email || '');
+  };
+
+  // Sincroniza la selección cuando cambian el parámetro de URL o las solicitudes cargadas desde Oracle
+  useEffect(() => {
+    const paramId = searchParams.get('solicitudId');
+    const existeActual = solicitudes.some((s) => String(s.id) === String(selectedSolId));
+    const objetivoId =
+      paramId && solicitudes.some((s) => String(s.id) === String(paramId))
+        ? paramId
+        : existeActual
+          ? selectedSolId
+          : (solicitudes[0]?.id ?? '');
+
+    if (objetivoId && String(objetivoId) !== String(selectedSolId)) {
+      setSelectedSolId(objetivoId);
+    }
+    const sol = solicitudes.find((s) => String(s.id) === String(objetivoId));
+    if (sol && (!emailDestinatario || paramId)) {
+      sincronizarCamposSolicitud(sol);
+    }
+  }, [solicitudes, searchParams]);
 
   const onSelectSolicitud = (nuevoId) => {
     setSelectedSolId(nuevoId);
     const sol = solicitudes.find((s) => String(s.id) === String(nuevoId));
-    const post = sol
-      ? postulantes.find((p) => String(p.id) === String(sol.postulanteId))
-      : null;
-    if (sol?.fechaHoraCita) {
-      setFechaHoraCita(sol.fechaHoraCita);
-    }
-    if (sol?.duracionMinutos) {
-      setDuracionMinutos(sol.duracionMinutos);
-    }
-    if (sol?.modalidadCita) {
-      setModalidadCita(sol.modalidadCita);
-    }
-    if (sol?.enlaceMeetUbicacion) {
-      setEnlaceMeetUbicacion(sol.enlaceMeetUbicacion);
-    }
-    setEmailDestinatario(sol?.email || post?.email || '');
+    sincronizarCamposSolicitud(sol);
   };
 
   const guardarResendKey = (e) => {
@@ -124,7 +131,7 @@ const AgendaCitasView = () => {
         modalidadCita,
         enlaceMeetUbicacion,
         notasCandidato,
-        emailDestinatario: correoActual,
+        emailDestinatario: emailDestinatario,
       },
       resendInput || resendApiKey
     );
@@ -136,6 +143,11 @@ const AgendaCitasView = () => {
         tipo: 'exito',
         texto: resultado.mensaje,
         googleCalendarUrl: resultado.solicitud?.googleCalendarUrl,
+      });
+    } else {
+      setFeedbackBanner({
+        tipo: 'error',
+        texto: resultado.mensaje || 'No se pudo agendar la cita. Revisa los datos e intenta nuevamente.',
       });
     }
   };
@@ -206,11 +218,21 @@ const AgendaCitasView = () => {
         </div>
       )}
 
-      {/* BANNER DE CONFIRMACIÓN */}
+      {/* BANNER DE CONFIRMACIÓN O ERROR */}
       {feedbackBanner && (
-        <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-emerald-900">
+        <div
+          className={`rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs border ${
+            feedbackBanner.tipo === 'error'
+              ? 'bg-rose-50 border-rose-200 text-rose-900'
+              : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+          }`}
+        >
           <div className="flex items-center gap-2.5">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            {feedbackBanner.tipo === 'error' ? (
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            )}
             <span className="font-semibold">{feedbackBanner.texto}</span>
           </div>
           {feedbackBanner.googleCalendarUrl && (
@@ -352,7 +374,7 @@ const AgendaCitasView = () => {
                 id="agenda-email"
                 type="email"
                 required
-                value={correoActual}
+                value={emailDestinatario}
                 onChange={(e) => setEmailDestinatario(e.target.value)}
                 placeholder="candidato@ejemplo.com"
                 className="w-full py-2 px-3 border border-slate-300 rounded-md text-xs text-slate-800 focus:outline-none focus:border-teal-500"

@@ -25,6 +25,7 @@ const DetalleEvaluacionView = () => {
     handleSaveEvaluacion,
     handleDescargarCv,
     setSelectedSolicitudId,
+    backendStatus,
   } = useApp();
 
   // Buscar la solicitud correspondiente según el id numérico o con prefijo "SOL-"
@@ -40,21 +41,30 @@ const DetalleEvaluacionView = () => {
     ? postulantes.find((p) => String(p.id) === String(solicitud.postulanteId))
     : null;
 
+const normalizarEstadoSelect = (estadoRaw) => {
+  const lower = (estadoRaw || '').toLowerCase().trim();
+  if (lower === 'pendiente' || lower === 'por agendar') return 'Por agendar';
+  if (lower === 'agendado') return 'Agendado';
+  if (lower === 'en proceso' || lower === 'en evaluación' || lower === 'evaluando') return 'En evaluación';
+  if (lower === 'finalizada' || lower === 'finalizado' || lower === 'aprobado') return 'Finalizado';
+  return estadoRaw || 'Por agendar';
+};
   // Estados locales del formulario de evaluación
-  const [estado, setEstado] = useState('Pendiente');
+  const [estado, setEstado] = useState('Por agendar');
   const [fechaEval, setFechaEval] = useState(new Date().toISOString().split('T')[0]);
   const [comentarios, setComentarios] = useState('');
   const [criterioCompetencias, setCriterioCompetencias] = useState(false);
   const [criterioZulliger, setCriterioZulliger] = useState(false);
   const [criterioReferencias, setCriterioReferencias] = useState(false);
   const [criterioFitCultural, setCriterioFitCultural] = useState(false);
+  const [notificarCandidato, setNotificarCandidato] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
 
   // Cada vez que cambia la solicitud seleccionada, rellenamos el formulario con sus datos actuales
   useEffect(() => {
     if (solicitud) {
       setSelectedSolicitudId(solicitud.id);
-      setEstado(solicitud.estado || 'Pendiente');
+      setEstado(normalizarEstadoSelect(solicitud.estado));
       setFechaEval(solicitud.fechaEvaluacion || new Date().toISOString().split('T')[0]);
       setComentarios(solicitud.comentarios || '');
       setCriterioCompetencias(Boolean(solicitud.criterioCompetencias));
@@ -92,12 +102,18 @@ const DetalleEvaluacionView = () => {
       criterioZulliger,
       criterioReferencias,
       criterioFitCultural,
+      notificarCandidato,
     });
 
     setIsSaving(false);
 
-    // Tras completar la evaluación, si el estado es Aprobado o Rechazado, notificamos vía Resend
-    if (guardadoExitoso && (estado === 'Aprobado' || estado === 'Rechazado')) {
+    // En modo offline (sin backend), notificamos vía Resend desde el cliente si corresponde
+    if (
+      guardadoExitoso &&
+      !backendStatus.connected &&
+      notificarCandidato &&
+      (estado === 'Aprobado' || estado === 'Rechazado')
+    ) {
       const emailDestino = postulante?.email || solicitud.email;
       const cargoCandidato = solicitud.cargo || postulante?.cargo || 'Cargo Postulado';
       const nombreFinal = solicitud.nombre || postulante?.nombre || 'Candidato/a';
@@ -301,8 +317,24 @@ const DetalleEvaluacionView = () => {
                 <option value="Por agendar">Por agendar</option>
                 <option value="Agendado">Agendado (Cita programada en Calendar)</option>
                 <option value="En evaluación">En evaluación (Entrevista o batería rendida)</option>
-                <option value="Finalizado">Finalizado (Apto / Informe listo)</option>
+                <option value="Finalizado">Finalizado (Informe listo)</option>
+                <option value="Aprobado">Aprobado (Apto / Contratación)</option>
+                <option value="Rechazado">Rechazado (No continúa en proceso)</option>
               </select>
+
+              {(estado === 'Aprobado' || estado === 'Rechazado') && (
+                <label className="mt-2.5 flex items-center gap-2 text-[11px] text-slate-700 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={notificarCandidato}
+                    onChange={(e) => setNotificarCandidato(e.target.checked)}
+                    className="w-3.5 h-3.5 accent-teal-600 rounded"
+                  />
+                  <span>
+                    Enviar correo de dictamen ({estado}) al candidato vía Resend al guardar
+                  </span>
+                </label>
+              )}
             </div>
 
             {/* Fecha de la Evaluación */}

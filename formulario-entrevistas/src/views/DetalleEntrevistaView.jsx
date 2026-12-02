@@ -1,13 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
-  FileBarChart,
   ArrowLeft,
   User,
   Briefcase,
   Calendar,
   CheckCircle2,
-  Clock,
   MessageSquare,
   FileText,
   Download,

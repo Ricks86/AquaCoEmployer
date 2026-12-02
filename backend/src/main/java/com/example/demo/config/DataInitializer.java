@@ -70,18 +70,18 @@ public class DataInitializer implements CommandLineRunner {
             Postulante p5 = createPostulante("Lorena Castillo Vega", "lorena.castillo@ejemplo.com", "+56 9 8812 7744", cargoKam, "2025-05-08", "CV_Lorena_Castillo.pdf", 0, "No se pudo evaluar: el postulante no posee un archivo CV físico en el servidor.");
 
             // 5. Entrevistas / Solicitudes iniciales
-            createEntrevista(p1, evaluador, "En proceso", "2025-05-02", "2025-05-06",
+            createEntrevista(p1, evaluador, "En evaluación", "2025-05-02", "2025-05-06",
                     "Postulante demuestra sólidos rasgos de pensamiento abstracto, autonomía técnica y alta orientación a resolución de problemas. Buena compatibilidad con metodologías ágiles.",
                     true, true, true, false);
 
-            createEntrevista(p2, evaluador, "Pendiente", "2025-05-04", null,
+            createEntrevista(p2, evaluador, "Por agendar", "2025-05-04", null,
                     "", false, false, false, false);
 
-            createEntrevista(p3, evaluador, "Finalizada", "2025-04-28", "2025-04-30",
+            createEntrevista(p3, evaluador, "Finalizado", "2025-04-28", "2025-04-30",
                     "Candidata idónea. Excelente dominio de herramientas de medición de clima organizacional.",
                     true, true, true, true);
 
-            createEntrevista(p4, evaluador, "En proceso", "2025-05-05", null,
+            createEntrevista(p4, evaluador, "En evaluación", "2025-05-05", null,
                     "", false, false, false, false);
 
             log.info("Datos sembrados exitosamente en Oracle Cloud Autonomous Database.");

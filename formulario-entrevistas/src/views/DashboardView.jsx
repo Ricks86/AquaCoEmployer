@@ -16,18 +16,19 @@ const DashboardView = () => {
   const { postulantes, solicitudes, setSelectedSolicitudId } = useApp();
 
   // Filtramos solicitudes por estado para calcular las métricas del panel
-  const pendientesCount = solicitudes.filter(
-    (s) => (s.estado || '').toLowerCase() === 'pendiente'
-  ).length;
+  const pendientesCount = solicitudes.filter((s) => {
+    const st = (s.estado || '').toLowerCase();
+    return st === 'pendiente' || st === 'por agendar';
+  }).length;
 
   const procesoCount = solicitudes.filter((s) => {
     const st = (s.estado || '').toLowerCase();
-    return st === 'en proceso' || st === 'evaluando';
+    return st === 'en proceso' || st === 'en evaluación' || st === 'evaluando' || st === 'agendado';
   }).length;
 
   const finalizadasCount = solicitudes.filter((s) => {
     const st = (s.estado || '').toLowerCase();
-    return st === 'finalizada' || st === 'aprobado';
+    return st === 'finalizada' || st === 'finalizado' || st === 'aprobado' || st === 'rechazado';
   }).length;
 
   // Arreglo de configuración de las tarjetas métricas (facilita la lectura y edición)

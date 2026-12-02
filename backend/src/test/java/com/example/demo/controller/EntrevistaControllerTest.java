@@ -89,7 +89,7 @@ class EntrevistaControllerTest {
 
         assertNotNull(response.getBody());
         assertEquals(0.9, response.getBody().getPuntaje());
-        assertEquals("En proceso", entrevista.getEstado());
+        assertEquals("En evaluación", entrevista.getEstado());
         assertEquals(0.9, entrevista.getPuntajePromedio());
         verify(respuestaEntrevistaRepository, times(1)).save(any(RespuestaEntrevista.class));
         verify(entrevistaRepository, times(1)).save(entrevista);
@@ -124,7 +124,7 @@ class EntrevistaControllerTest {
     @Test
     @DisplayName("GET /postulante/{id}: Retorna la entrevista activa y sus respuestas")
     void testGetEntrevistaActiva() {
-        when(entrevistaRepository.findFirstByPostulanteIdAndEstadoIgnoreCase(1L, "En proceso"))
+        when(entrevistaRepository.findFirstByPostulanteIdAndEstadoIgnoreCase(1L, "En evaluación"))
                 .thenReturn(Optional.of(entrevista));
 
         ResponseEntity<EntrevistaDetalleDTO> response = entrevistaController.getEntrevistaActiva(1L);

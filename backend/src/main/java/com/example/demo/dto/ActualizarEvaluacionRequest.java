@@ -11,4 +11,5 @@ public class ActualizarEvaluacionRequest {
     private Boolean criterioZulliger;
     private Boolean criterioReferencias;
     private Boolean criterioFitCultural;
+    private Boolean notificarCandidato;
 }

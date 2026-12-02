@@ -187,12 +187,12 @@ const PostulantesEntrevistadosView = () => {
                       <td className="py-3.5 px-4 text-center">
                         <span
                           className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                            estado === 'Finalizada'
+                            estado === 'Finalizado' || estado === 'Finalizada'
                               ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
                               : 'bg-amber-100 text-amber-800 border border-amber-200'
                           }`}
                         >
-                          {estado === 'Finalizada' ? (
+                          {estado === 'Finalizado' || estado === 'Finalizada' ? (
                             <CheckCircle2 className="w-3 h-3" />
                           ) : (
                             <Clock className="w-3 h-3" />

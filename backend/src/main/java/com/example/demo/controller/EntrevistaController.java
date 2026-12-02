@@ -99,9 +99,12 @@ public class EntrevistaController {
         entrevista.getRespuestas().add(guardada);
         entrevista.recalcularPuntajePromedio();
 
-        // Si la entrevista estaba en Pendiente, pasa a "En proceso"
-        if ("Pendiente".equalsIgnoreCase(entrevista.getEstado())) {
-            entrevista.setEstado("En proceso");
+        // Si la entrevista estaba pendiente o agendada, pasa a "En evaluación"
+        String estadoActual = entrevista.getEstado();
+        if ("Pendiente".equalsIgnoreCase(estadoActual)
+                || "Por agendar".equalsIgnoreCase(estadoActual)
+                || "Agendado".equalsIgnoreCase(estadoActual)) {
+            entrevista.setEstado("En evaluación");
         }
 
         entrevistaRepository.save(entrevista);
@@ -122,8 +125,11 @@ public class EntrevistaController {
     public ResponseEntity<EntrevistaDetalleDTO> getEntrevistaActiva(@PathVariable Long postulanteId) {
         log.info("Consultando entrevista activa para postulante ID: {}", postulanteId);
 
-        // Prioridad: 1) En proceso, 2) Pendiente, 3) la más reciente registrada
-        Entrevista entrevista = entrevistaRepository.findFirstByPostulanteIdAndEstadoIgnoreCase(postulanteId, "En proceso")
+        // Prioridad: 1) En evaluación / En proceso, 2) Agendado / Por agendar / Pendiente, 3) la más reciente registrada
+        Entrevista entrevista = entrevistaRepository.findFirstByPostulanteIdAndEstadoIgnoreCase(postulanteId, "En evaluación")
+                .or(() -> entrevistaRepository.findFirstByPostulanteIdAndEstadoIgnoreCase(postulanteId, "En proceso"))
+                .or(() -> entrevistaRepository.findFirstByPostulanteIdAndEstadoIgnoreCase(postulanteId, "Agendado"))
+                .or(() -> entrevistaRepository.findFirstByPostulanteIdAndEstadoIgnoreCase(postulanteId, "Por agendar"))
                 .or(() -> entrevistaRepository.findFirstByPostulanteIdAndEstadoIgnoreCase(postulanteId, "Pendiente"))
                 .or(() -> entrevistaRepository.findFirstByPostulanteIdOrderByIdDesc(postulanteId))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,

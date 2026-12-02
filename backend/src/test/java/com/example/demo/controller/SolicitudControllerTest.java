@@ -121,7 +121,7 @@ class SolicitudControllerTest {
         when(entrevistaRepository.findById(50L)).thenReturn(Optional.of(entrevista));
         when(entrevistaRepository.save(any(Entrevista.class))).thenReturn(entrevista);
 
-        ResponseEntity<SolicitudDTO> response = solicitudController.updateEvaluacion("50", req);
+        ResponseEntity<SolicitudDTO> response = solicitudController.updateEvaluacion("50", req, null);
 
         assertNotNull(response.getBody());
         assertEquals("Finalizado", entrevista.getEstado());

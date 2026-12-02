@@ -23,7 +23,7 @@ const FAMILIAS = [
 ];
 
 const PortalPostulacionView = () => {
-  const { handlePortalPostulacion } = useApp();
+  const { handlePortalPostulacion, backendStatus } = useApp();
   const navigate = useNavigate();
 
   // Estados locales para cada campo del formulario
@@ -71,12 +71,14 @@ const PortalPostulacionView = () => {
     setIsSubmitting(false);
 
     if (guardadoExitoso) {
-      // Envío asíncrono del correo de confirmación de postulación (no bloquea al usuario)
-      enviarCorreo({
-        to: email,
-        subject: `¡Hemos recibido tu postulación a AquaChile! - ${cargo || 'Postulante'}`,
-        html: plantillaPostulacionRecibida(nombre, cargo),
-      });
+      // En modo offline (sin backend), enviamos confirmación desde el cliente
+      if (!backendStatus.connected) {
+        enviarCorreo({
+          to: email,
+          subject: `¡Hemos recibido tu postulación a AquaChile! - ${cargo || 'Postulante'}`,
+          html: plantillaPostulacionRecibida(nombre, cargo),
+        });
+      }
 
       // Redirigimos al panel de postulantes para ver el nuevo registro
       navigate('/postulantes');

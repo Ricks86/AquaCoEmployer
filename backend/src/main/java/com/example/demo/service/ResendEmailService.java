@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.web.util.HtmlUtils;
 
 import java.net.URI;
 import java.net.URLEncoder;
@@ -118,45 +119,150 @@ public class ResendEmailService {
                 notasCandidato
         );
 
+        LocalDateTime fechaHora = parsearFechaHora(entrevista.getFechaHoraCita());
+        String fechaLegible = fechaHora.format(LEGIBLE_FORMAT);
+        String html = construirHtmlCorreoCorporativo(
+                nombreCandidato,
+                cargo,
+                evaluador,
+                fechaLegible,
+                duracion,
+                modalidad,
+                enlace,
+                notasCandidato,
+                gcalUrl
+        );
+
+        return enviarCorreoHtml(
+                resendApiKeyHeader,
+                destinatario,
+                "Citación a Entrevista Psicolaboral AquaChile — " + cargo,
+                html,
+                gcalUrl,
+                "Cita agendada con Google Calendar. Configura tu RESEND_API_KEY para despachar el correo automático.",
+                "Cita agendada en Google Calendar, pero el candidato no posee correo electrónico registrado.",
+                "Correo de citación enviado exitosamente vía Resend a " + destinatario
+        );
+    }
+
+    /**
+     * Envía confirmación automática al candidato cuando registra su postulación en /postular.
+     */
+    public ResultadoEnvioCita notificarPostulacionRecibida(Postulante postulante, String resendApiKeyHeader) {
+        if (postulante == null) {
+            return new ResultadoEnvioCita(false, "Postulante nulo.", null);
+        }
+        String nombre = postulante.getNombre() != null ? postulante.getNombre() : "Candidato/a";
+        String cargo = postulante.getCargo() != null ? postulante.getCargo().getNombre() : "Proceso de Selección";
+        String destinatario = postulante.getEmail() != null ? postulante.getEmail().trim() : "";
+
+        String cuerpo = "<p>Hola <strong>" + escapeHtml(nombre) + "</strong>,</p>" +
+                "<p>Confirmamos que recibimos tu currículum y antecedentes para el cargo <strong>" + escapeHtml(cargo) + "</strong> en <strong>AquaChile</strong>.</p>" +
+                "<div style='background:#f0fdfa;border:1px solid #99f6e4;border-radius:8px;padding:16px;margin:18px 0;'>" +
+                "<p style='margin:4px 0;'><strong>Estado actual:</strong> En revisión curricular</p>" +
+                "<p style='margin:4px 0;'><strong>Próximo paso:</strong> Si tu perfil avanza a la siguiente fase, te contactaremos para agendar tu entrevista psicolaboral.</p>" +
+                "</div>" +
+                "<p>¡Mucho éxito en el proceso!<br/><strong>Equipo de Selección AquaChile</strong></p>";
+
+        String html = envolverHtmlCorporativo("Postulación Recibida", cuerpo);
+        return enviarCorreoHtml(
+                resendApiKeyHeader,
+                destinatario,
+                "¡Hemos recibido tu postulación a AquaChile! — " + cargo,
+                html,
+                null,
+                "Postulación guardada. Configura RESEND_API_KEY para notificar por correo al candidato.",
+                "Postulación guardada sin correo electrónico del candidato.",
+                "Confirmación de postulación enviada vía Resend a " + destinatario
+        );
+    }
+
+    /**
+     * Envía el dictamen final al candidato cuando el estado pasa a "Aprobado" o "Rechazado".
+     */
+    public ResultadoEnvioCita notificarDictamenFinal(Entrevista entrevista, String resendApiKeyHeader) {
+        if (entrevista == null) {
+            return new ResultadoEnvioCita(false, "Entrevista nula.", null);
+        }
+        String estado = entrevista.getEstado() != null ? entrevista.getEstado().trim() : "";
+        boolean esAprobado = "aprobado".equalsIgnoreCase(estado);
+        boolean esRechazado = "rechazado".equalsIgnoreCase(estado);
+        if (!esAprobado && !esRechazado) {
+            return new ResultadoEnvioCita(false, "El estado '" + estado + "' no requiere correo de dictamen final.", null);
+        }
+
+        Postulante p = entrevista.getPostulante();
+        String nombre = p != null && p.getNombre() != null ? p.getNombre() : "Candidato/a";
+        String cargo = (p != null && p.getCargo() != null) ? p.getCargo().getNombre() : "Cargo AquaChile";
+        String destinatario = (p != null && p.getEmail() != null) ? p.getEmail().trim() : "";
+        String comentarios = entrevista.getComentarios();
+
+        String badgeBg = esAprobado ? "#ecfdf5" : "#fff1f2";
+        String badgeBorder = esAprobado ? "#a7f3d0" : "#fecdd3";
+        String badgeColor = esAprobado ? "#059669" : "#e11d48";
+        String titulo = esAprobado
+                ? "¡Felicitaciones! Has sido calificado como APTO"
+                : "Actualización sobre tu proceso de selección";
+
+        String bloqueComentarios = (comentarios != null && !comentarios.isBlank())
+                ? "<div style='background:#f8fafc;border-left:4px solid #94a3b8;padding:12px;margin:14px 0;font-size:13px;color:#334155;'>" +
+                  "<strong>Observaciones del evaluador:</strong><br/>" + escapeHtml(comentarios).replace("\n", "<br/>") + "</div>"
+                : "";
+
+        String cierre = esAprobado
+                ? "<p>El equipo de Recursos Humanos se pondrá en contacto contigo en los próximos días hábiles para coordinar exámenes ocupacionales y documentación de ingreso.</p>"
+                : "<p>Agradecemos sinceramente tu tiempo y disposición durante el proceso. Mantendremos tus antecedentes en nuestra base de talentos para futuras oportunidades.</p>";
+
+        String cuerpo = "<p>Estimado/a <strong>" + escapeHtml(nombre) + "</strong>,</p>" +
+                "<p>Te informamos que ha concluido tu evaluación psicolaboral para el cargo <strong>" + escapeHtml(cargo) + "</strong> en <strong>AquaChile</strong>:</p>" +
+                "<div style='background:" + badgeBg + ";border:1px solid " + badgeBorder + ";border-radius:8px;padding:16px;margin:18px 0;'>" +
+                "<div style='font-size:11px;font-weight:bold;text-transform:uppercase;color:" + badgeColor + ";'>Dictamen Final</div>" +
+                "<div style='font-size:18px;font-weight:bold;color:" + badgeColor + ";margin-top:4px;'>" + escapeHtml(estado) + "</div>" +
+                "</div>" +
+                bloqueComentarios +
+                cierre +
+                "<p>Atentamente,<br/><strong>Equipo de Atracción y Selección — AquaChile</strong></p>";
+
+        String html = envolverHtmlCorporativo(titulo, cuerpo);
+        return enviarCorreoHtml(
+                resendApiKeyHeader,
+                destinatario,
+                "Resultado de Evaluación Psicolaboral (" + estado + ") — AquaChile",
+                html,
+                null,
+                "Evaluación guardada. Configura RESEND_API_KEY para notificar el dictamen al candidato.",
+                "Evaluación guardada, pero el candidato no posee correo electrónico registrado.",
+                "Dictamen (" + estado + ") enviado exitosamente vía Resend a " + destinatario
+        );
+    }
+
+    private ResultadoEnvioCita enviarCorreoHtml(
+            String resendApiKeyHeader,
+            String destinatario,
+            String subject,
+            String html,
+            String gcalUrl,
+            String msgSinKey,
+            String msgSinDestinatario,
+            String msgExito) {
+
         String apiKey = (resendApiKeyHeader != null && !resendApiKeyHeader.isBlank())
                 ? resendApiKeyHeader.trim()
                 : (configuredResendApiKey != null ? configuredResendApiKey.trim() : "");
 
         if (apiKey.isEmpty()) {
-            return new ResultadoEnvioCita(
-                    false,
-                    "Cita agendada con Google Calendar. Configura tu RESEND_API_KEY para despachar el correo automático.",
-                    gcalUrl
-            );
+            return new ResultadoEnvioCita(false, msgSinKey, gcalUrl);
         }
 
-        if (destinatario.isEmpty()) {
-            return new ResultadoEnvioCita(
-                    false,
-                    "Cita agendada en Google Calendar, pero el candidato no posee correo electrónico registrado.",
-                    gcalUrl
-            );
+        if (destinatario == null || destinatario.isBlank()) {
+            return new ResultadoEnvioCita(false, msgSinDestinatario, gcalUrl);
         }
 
         try {
-            LocalDateTime fechaHora = parsearFechaHora(entrevista.getFechaHoraCita());
-            String fechaLegible = fechaHora.format(LEGIBLE_FORMAT);
-            String html = construirHtmlCorreoCorporativo(
-                    nombreCandidato,
-                    cargo,
-                    evaluador,
-                    fechaLegible,
-                    duracion,
-                    modalidad,
-                    enlace,
-                    notasCandidato,
-                    gcalUrl
-            );
-
             Map<String, Object> payload = Map.of(
                     "from", fromEmail,
-                    "to", List.of(destinatario),
-                    "subject", "Citación a Entrevista Psicolaboral AquaChile — " + cargo,
+                    "to", List.of(destinatario.trim()),
+                    "subject", subject,
                     "html", html
             );
 
@@ -174,17 +280,13 @@ public class ResendEmailService {
             if (response.statusCode() >= 200 && response.statusCode() < 300) {
                 JsonNode node = objectMapper.readTree(response.body());
                 String resendId = node.path("id").asText("ok");
-                log.info("Correo de cita enviado exitosamente vía Resend (ID: {}) a {}", resendId, destinatario);
-                return new ResultadoEnvioCita(
-                        true,
-                        "Correo de citación enviado exitosamente vía Resend a " + destinatario,
-                        gcalUrl
-                );
+                log.info("Correo enviado exitosamente vía Resend (ID: {}) a {}", resendId, destinatario);
+                return new ResultadoEnvioCita(true, msgExito, gcalUrl);
             } else {
                 log.warn("Resend API respondió HTTP {}: {}", response.statusCode(), response.body());
                 return new ResultadoEnvioCita(
                         false,
-                        "Cita guardada con Google Calendar. Resend respondió HTTP " + response.statusCode() + " (verifica dominio o correo de prueba en Resend).",
+                        "Operación guardada. Resend respondió HTTP " + response.statusCode() + " (verifica dominio o correo de prueba).",
                         gcalUrl
                 );
             }
@@ -192,10 +294,25 @@ public class ResendEmailService {
             log.error("Error al enviar correo con Resend: {}", e.getMessage());
             return new ResultadoEnvioCita(
                     false,
-                    "Cita guardada en Google Calendar. No se pudo conectar con Resend: " + e.getMessage(),
+                    "Operación guardada. No se pudo conectar con Resend: " + e.getMessage(),
                     gcalUrl
             );
         }
+    }
+
+    private String envolverHtmlCorporativo(String tituloEncabezado, String cuerpoHtml) {
+        return "<div style='font-family:Segoe UI,Arial,sans-serif;max-width:600px;margin:0 auto;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;color:#1e293b;'>" +
+                "<div style='background:#0b1329;color:#ffffff;padding:24px;'>" +
+                "<div style='font-size:12px;color:#5eead4;font-weight:bold;text-transform:uppercase;letter-spacing:1px;'>AquaChile • Gestión de Personas</div>" +
+                "<h1 style='margin:6px 0 0;font-size:20px;'>" + escapeHtml(tituloEncabezado) + "</h1>" +
+                "</div>" +
+                "<div style='padding:24px;background:#ffffff;line-height:1.6;font-size:14px;'>" +
+                cuerpoHtml +
+                "<p style='font-size:12px;color:#64748b;margin-top:24px;border-top:1px solid #f1f5f9;padding-top:12px;'>" +
+                "Este correo fue enviado automáticamente por el Sistema de Evaluación Psicolaboral de AquaChile." +
+                "</p>" +
+                "</div>" +
+                "</div>";
     }
 
     private String construirHtmlCorreoCorporativo(
@@ -209,13 +326,26 @@ public class ResendEmailService {
             String notas,
             String gcalUrl) {
 
-        String bloqueEnlace = (enlace != null && !enlace.isBlank())
-                ? "<p style='margin:6px 0;'><strong>Enlace / Ubicación:</strong> <a href='" + enlace + "' style='color:#0d9488;'>" + enlace + "</a></p>"
-                : "";
+        String safeNombre = escapeHtml(nombreCandidato);
+        String safeCargo = escapeHtml(cargo);
+        String safeEvaluador = escapeHtml(evaluador);
+        String safeFecha = escapeHtml(fechaLegible);
+        String safeModalidad = escapeHtml(modalidad);
+        String safeGcalUrl = escapeHtml(gcalUrl);
+
+        String bloqueEnlace = "";
+        if (enlace != null && !enlace.isBlank()) {
+            String trimmedEnlace = enlace.trim();
+            String safeEnlace = escapeHtml(trimmedEnlace);
+            boolean esUrlHttp = trimmedEnlace.startsWith("https://") || trimmedEnlace.startsWith("http://");
+            bloqueEnlace = esUrlHttp
+                    ? "<p style='margin:6px 0;'><strong>Enlace / Ubicación:</strong> <a href='" + safeEnlace + "' style='color:#0d9488;'>" + safeEnlace + "</a></p>"
+                    : "<p style='margin:6px 0;'><strong>Enlace / Ubicación:</strong> " + safeEnlace + "</p>";
+        }
 
         String bloqueNotas = (notas != null && !notas.isBlank())
                 ? "<div style='background:#f8fafc;border-left:4px solid #0d9488;padding:12px;margin-top:14px;font-size:13px;color:#334155;'>" +
-                  "<strong>Indicaciones para tu entrevista:</strong><br/>" + notas + "</div>"
+                  "<strong>Indicaciones para tu entrevista:</strong><br/>" + escapeHtml(notas).replace("\n", "<br/>") + "</div>"
                 : "";
 
         return "<div style='font-family:Segoe UI,Arial,sans-serif;max-width:600px;margin:0 auto;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;color:#1e293b;'>" +
@@ -224,17 +354,17 @@ public class ResendEmailService {
                 "<h1 style='margin:6px 0 0;font-size:20px;'>Citación a Evaluación Psicolaboral</h1>" +
                 "</div>" +
                 "<div style='padding:24px;background:#ffffff;line-height:1.6;font-size:14px;'>" +
-                "<p>Hola <strong>" + nombreCandidato + "</strong>,</p>" +
-                "<p>Te informamos que tu entrevista psicolaboral para el proceso de selección del cargo <strong>" + cargo + "</strong> en <strong>AquaChile</strong> ha sido programada:</p>" +
+                "<p>Hola <strong>" + safeNombre + "</strong>,</p>" +
+                "<p>Te informamos que tu entrevista psicolaboral para el proceso de selección del cargo <strong>" + safeCargo + "</strong> en <strong>AquaChile</strong> ha sido programada:</p>" +
                 "<div style='background:#f0fdfa;border:1px solid #99f6e4;border-radius:8px;padding:16px;margin:18px 0;'>" +
-                "<p style='margin:6px 0;'><strong>📅 Fecha y Hora:</strong> " + fechaLegible + " (" + duracion + " min)</p>" +
-                "<p style='margin:6px 0;'><strong>👩‍⚕️ Evaluador(a) RRHH:</strong> " + evaluador + "</p>" +
-                "<p style='margin:6px 0;'><strong>💻 Modalidad:</strong> " + modalidad + "</p>" +
+                "<p style='margin:6px 0;'><strong>📅 Fecha y Hora:</strong> " + safeFecha + " (" + duracion + " min)</p>" +
+                "<p style='margin:6px 0;'><strong>👩‍⚕️ Evaluador(a) RRHH:</strong> " + safeEvaluador + "</p>" +
+                "<p style='margin:6px 0;'><strong>💻 Modalidad:</strong> " + safeModalidad + "</p>" +
                 bloqueEnlace +
                 "</div>" +
                 bloqueNotas +
                 "<div style='text-align:center;margin:26px 0 12px;'>" +
-                "<a href='" + gcalUrl + "' target='_blank' style='background:#0d9488;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:8px;font-weight:bold;display:inline-block;font-size:14px;'>" +
+                "<a href='" + safeGcalUrl + "' target='_blank' style='background:#0d9488;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:8px;font-weight:bold;display:inline-block;font-size:14px;'>" +
                 "📅 Añadir Cita a mi Google Calendar" +
                 "</a>" +
                 "</div>" +
@@ -243,6 +373,10 @@ public class ResendEmailService {
                 "</p>" +
                 "</div>" +
                 "</div>";
+    }
+
+    private String escapeHtml(String val) {
+        return val != null ? HtmlUtils.htmlEscape(val) : "";
     }
 
     private LocalDateTime parsearFechaHora(String iso) {

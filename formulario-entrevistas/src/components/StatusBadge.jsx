@@ -32,6 +32,12 @@ const ESTADO_FINALIZADO = {
   etiqueta: 'Finalizado',
 };
 
+const ESTADO_APROBADO = {
+  estilo: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+  punto: 'bg-emerald-500',
+  etiqueta: 'Aprobado',
+};
+
 const ESTADO_RECHAZADO = {
   estilo: 'bg-rose-100 text-rose-800 border-rose-200',
   punto: 'bg-rose-500',
@@ -51,7 +57,7 @@ const CONFIG_ESTADOS = {
 
   'finalizado': ESTADO_FINALIZADO,
   'finalizada': ESTADO_FINALIZADO,
-  'aprobado': ESTADO_FINALIZADO,
+  'aprobado': ESTADO_APROBADO,
 
   'rechazado': ESTADO_RECHAZADO,
 };

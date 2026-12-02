@@ -9,6 +9,7 @@ import com.example.demo.repositories.CargoRepository;
 import com.example.demo.repositories.FamiliaRepository;
 import com.example.demo.repositories.PostulanteRepository;
 import com.example.demo.service.GeminiCvService;
+import com.example.demo.service.ResendEmailService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -39,6 +40,9 @@ class PostulanteControllerTest {
 
     @Mock
     private GeminiCvService geminiCvService;
+
+    @Mock
+    private ResendEmailService resendEmailService;
 
     @InjectMocks
     private PostulanteController postulanteController;
@@ -91,6 +95,8 @@ class PostulanteControllerTest {
         when(postulanteRepository.save(any(Postulante.class))).thenReturn(postulante);
         when(geminiCvService.evaluarCandidato(any(Postulante.class), any(), any(), any()))
                 .thenReturn(new GeminiCvService.ResultadoAnalisisIa(85, "Buen candidato"));
+        when(resendEmailService.notificarPostulacionRecibida(any(Postulante.class), any()))
+                .thenReturn(new ResendEmailService.ResultadoEnvioCita(true, "Enviado", null));
 
         ResponseEntity<?> response = postulanteController.createPostulante(
                 "Diego Valenzuela",
@@ -99,6 +105,7 @@ class PostulanteControllerTest {
                 "Supervisor de Centro",
                 "Operaciones",
                 "Experiencia en centros mar",
+                null,
                 null,
                 null
         );

@@ -73,6 +73,8 @@ const ListadoSolicitudesView = () => {
             <option value="Agendado">Agendado</option>
             <option value="En evaluación">En evaluación</option>
             <option value="Finalizado">Finalizado</option>
+            <option value="Aprobado">Aprobado</option>
+            <option value="Rechazado">Rechazado</option>
           </select>
         </div>
 
