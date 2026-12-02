@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, RotateCcw, FileCheck } from 'lucide-react';
+import { Plus, RotateCcw, FileCheck, Calendar } from 'lucide-react';
 import StatusBadge from '../components/StatusBadge';
 import { useApp } from '../context/AppContext';
 
@@ -69,9 +69,10 @@ const ListadoSolicitudesView = () => {
             className="w-full py-1.5 px-3 border border-slate-200 rounded-md text-xs text-slate-800 focus:outline-none focus:border-teal-500 bg-white"
           >
             <option value="">Todos los Estados</option>
-            <option value="Pendiente">Pendiente</option>
-            <option value="En proceso">En proceso</option>
-            <option value="Finalizada">Finalizada</option>
+            <option value="Por agendar">Por agendar</option>
+            <option value="Agendado">Agendado</option>
+            <option value="En evaluación">En evaluación</option>
+            <option value="Finalizado">Finalizado</option>
           </select>
         </div>
 
@@ -137,14 +138,23 @@ const ListadoSolicitudesView = () => {
                     <StatusBadge estado={s.estado} />
                   </td>
                   <td className="py-3.5 px-4 text-right">
-                    <Link
-                      to={`/solicitudes/${s.id}`}
-                      onClick={() => setSelectedSolicitudId(s.id)}
-                      className="inline-flex items-center gap-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-2.5 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer"
-                    >
-                      <FileCheck className="w-3.5 h-3.5 text-slate-500" />
-                      <span>Ver / Evaluar</span>
-                    </Link>
+                    <div className="inline-flex items-center gap-1.5">
+                      <Link
+                        to={`/agenda?solicitudId=${s.id}`}
+                        className="inline-flex items-center gap-1 bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200 px-2.5 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer"
+                      >
+                        <Calendar className="w-3.5 h-3.5 text-violet-600" />
+                        <span>Agendar</span>
+                      </Link>
+                      <Link
+                        to={`/solicitudes/${s.id}`}
+                        onClick={() => setSelectedSolicitudId(s.id)}
+                        className="inline-flex items-center gap-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-2.5 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer"
+                      >
+                        <FileCheck className="w-3.5 h-3.5 text-slate-500" />
+                        <span>Ver / Evaluar</span>
+                      </Link>
+                    </div>
                   </td>
                 </tr>
               ))}

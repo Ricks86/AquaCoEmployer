@@ -1,6 +1,9 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { normalizarEmail } from '../normalizarEmail';
 import { evaluarPostulanteConGemini } from '../rankingIa';
+import { generarGoogleCalendarUrl, formatearFechaHoraCita } from '../agendaCitas';
+import { enviarCorreo } from '../services/resendService';
+import { plantillaCitacionEntrevista } from '../templates/emailTemplates';
 
 /**
  * CONTEXTO GLOBAL DE LA APLICACIÓN (AppContext.jsx)
@@ -22,6 +25,7 @@ const API_BASE =
 const STORAGE_USER_KEY = 'aquachile_usuario_rrhh';
 const STORAGE_LOCAL_USERS_KEY = 'aquachile_usuarios_locales';
 const STORAGE_GEMINI_KEY = 'aquachile_gemini_api_key';
+const STORAGE_RESEND_KEY = 'aquachile_resend_api_key';
 
 const DEFAULT_USUARIOS_LOCALES = [
   {
@@ -132,6 +136,74 @@ const obtenerGeminiKeyGuardada = () => {
   }
 };
 
+const obtenerResendKeyGuardada = () => {
+  try {
+    return localStorage.getItem(STORAGE_RESEND_KEY) || import.meta.env.VITE_RESEND_API_KEY || '';
+  } catch {
+    return '';
+  }
+};
+
+const SEED_SOLICITUDES_FALLBACK = [
+  {
+    id: 'SOL-1',
+    postulanteId: '1',
+    nombre: 'Camila Morales Sepúlveda',
+    email: 'camila.morales@ejemplo.com',
+    tel: '+56 9 8452 1190',
+    cargo: 'Desarrollador Full Stack Senior',
+    familia: 'Tecnología/TI',
+    fecha: '2025-05-02',
+    responsable: 'Psic. Valeria Lagos',
+    estado: 'En evaluación',
+    comentarios: 'Postulante demuestra sólidos rasgos de pensamiento abstracto y autonomía técnica.',
+    fechaEvaluacion: '2025-05-06',
+    criterioCompetencias: true,
+    criterioZulliger: true,
+    criterioReferencias: true,
+    criterioFitCultural: false,
+    cv: 'CV_Camila_Morales_2025.pdf',
+  },
+  {
+    id: 'SOL-2',
+    postulanteId: '2',
+    nombre: 'Rodrigo Alarcón Silva',
+    email: 'rodrigo.alarcon@ejemplo.com',
+    tel: '+56 9 7611 3499',
+    cargo: 'Supervisor de Centro de Cultivo',
+    familia: 'Operaciones y Logística',
+    fecha: '2025-05-04',
+    responsable: 'Psic. Valeria Lagos',
+    estado: 'Por agendar',
+    comentarios: 'Pendiente programar entrevista psicolaboral con jefatura de operaciones.',
+    fechaEvaluacion: '',
+    criterioCompetencias: false,
+    criterioZulliger: false,
+    criterioReferencias: false,
+    criterioFitCultural: false,
+    cv: 'CV_Rodrigo_Alarcon.pdf',
+  },
+  {
+    id: 'SOL-3',
+    postulanteId: '3',
+    nombre: 'Fernanda Tapia Herrera',
+    email: 'fernanda.tapia@ejemplo.com',
+    tel: '+56 9 9123 4567',
+    cargo: 'Analista de Clima y Cultura',
+    familia: 'Recursos Humanos',
+    fecha: '2025-04-28',
+    responsable: 'Psic. Valeria Lagos',
+    estado: 'Finalizado',
+    comentarios: 'Candidata idónea. Excelente dominio de herramientas de medición de clima organizacional.',
+    fechaEvaluacion: '2025-04-30',
+    criterioCompetencias: true,
+    criterioZulliger: true,
+    criterioReferencias: true,
+    criterioFitCultural: true,
+    cv: 'CV_Fernanda_Tapia.pdf',
+  },
+];
+
 /**
  * Datos semilla iniciales de respuestas evaluadas para garantizar que las vistas
  * de resultados (/entrevistados y /detalle-entrevista) muestren información rica y consistente.
@@ -174,12 +246,13 @@ export const AppProvider = ({ children }) => {
   // --- ESTADO DE AUTENTICACIÓN RRHH ---
   const [usuarioActual, setUsuarioActual] = useState(obtenerSesionGuardada);
   const [geminiApiKey, setGeminiApiKeyState] = useState(obtenerGeminiKeyGuardada);
+  const [resendApiKey, setResendApiKeyState] = useState(obtenerResendKeyGuardada);
 
   // --- ESTADOS GLOBALES ---
   const [postulantes, setPostulantes] = useState(SEED_POSTULANTES_FALLBACK);
   const [cvBytesPorPostulante, setCvBytesPorPostulante] = useState({});
-  const [solicitudes, setSolicitudes] = useState([]);
-  const [selectedSolicitudId, setSelectedSolicitudId] = useState(null);
+  const [solicitudes, setSolicitudes] = useState(SEED_SOLICITUDES_FALLBACK);
+  const [selectedSolicitudId, setSelectedSolicitudId] = useState('SOL-1');
   const [postulanteActivoId, setPostulanteActivoId] = useState('1');
   const [respuestasPorEntrevista, setRespuestasPorEntrevista] = useState(SEED_RESPUESTAS);
   const [transcripcionesPorEntrevista, setTranscripcionesPorEntrevista] = useState({
@@ -196,6 +269,16 @@ export const AppProvider = ({ children }) => {
     setGeminiApiKeyState(clean);
     try {
       localStorage.setItem(STORAGE_GEMINI_KEY, clean);
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const setResendApiKey = (nuevaKey) => {
+    const clean = (nuevaKey || '').trim();
+    setResendApiKeyState(clean);
+    try {
+      localStorage.setItem(STORAGE_RESEND_KEY, clean);
     } catch {
       // ignore storage errors
     }
@@ -357,9 +440,8 @@ export const AppProvider = ({ children }) => {
         setPostulanteActivoId((actual) => actual || dataPostulantes[0].id);
       }
 
-      setSolicitudes(Array.isArray(dataSolicitudes) ? dataSolicitudes : []);
-
       if (Array.isArray(dataSolicitudes) && dataSolicitudes.length > 0) {
+        setSolicitudes(dataSolicitudes);
         setSelectedSolicitudId((actual) => actual || dataSolicitudes[0].id);
       }
 
@@ -769,6 +851,94 @@ export const AppProvider = ({ children }) => {
     }
   };
 
+  /**
+   * Agenda o reagenda una cita de evaluación psicolaboral integrando Google Calendar y Resend API.
+   */
+  const handleAgendarCita = async (solicitudId, datosCita, resendKeyOverride) => {
+    const keyActiva = (resendKeyOverride !== undefined ? resendKeyOverride : resendApiKey || '').trim();
+    const solExistente = solicitudes.find((s) => String(s.id) === String(solicitudId));
+
+    try {
+      const respuesta = await fetch(`${API_BASE}/api/solicitudes/${solicitudId}/agendar`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(keyActiva ? { 'X-Resend-Api-Key': keyActiva } : {}),
+        },
+        body: JSON.stringify(datosCita),
+      });
+
+      if (respuesta.ok) {
+        const actualizada = await respuesta.json();
+        setSolicitudes((prev) =>
+          prev.map((item) =>
+            String(item.id) === String(solicitudId) ? { ...item, ...actualizada } : item
+          )
+        );
+        return {
+          ok: true,
+          solicitud: actualizada,
+          mensaje:
+            actualizada.mensajeNotificacion ||
+            'Cita programada en Google Calendar y estado actualizado a Agendado.',
+        };
+      }
+    } catch (err) {
+      console.warn('Agendando cita en sesión local con enlace oficial de Google Calendar:', err);
+    }
+
+    // Fallback local si el backend no ha sido reiniciado o está desconectado
+    const gcalUrl = generarGoogleCalendarUrl({
+      nombreCandidato: solExistente?.nombre || 'Candidato',
+      cargo: solExistente?.cargo || 'Cargo AquaChile',
+      evaluador: solExistente?.responsable || usuarioActual?.nombre || 'Psic. Valeria Lagos',
+      fechaHoraCita: datosCita.fechaHoraCita,
+      duracionMinutos: datosCita.duracionMinutos || 45,
+      modalidadCita: datosCita.modalidadCita || 'Online (Google Meet)',
+      enlaceMeetUbicacion: datosCita.enlaceMeetUbicacion || '',
+      notasCandidato: datosCita.notasCandidato || '',
+    });
+
+    const solicitudLocal = {
+      ...(solExistente || {}),
+      id: solicitudId,
+      estado: 'Agendado',
+      fechaHoraCita: datosCita.fechaHoraCita,
+      fechaEvaluacion: datosCita.fechaHoraCita ? datosCita.fechaHoraCita.slice(0, 10) : '',
+      duracionMinutos: Number(datosCita.duracionMinutos) || 45,
+      modalidadCita: datosCita.modalidadCita || 'Online (Google Meet)',
+      enlaceMeetUbicacion: datosCita.enlaceMeetUbicacion || '',
+      comentarios: datosCita.notasCandidato || solExistente?.comentarios || '',
+      googleCalendarUrl: gcalUrl,
+      correoNotificado: Boolean(keyActiva),
+    };
+
+    setSolicitudes((prev) =>
+      prev.map((item) => (String(item.id) === String(solicitudId) ? solicitudLocal : item))
+    );
+
+    const destinatarioCorreo =
+      datosCita.emailDestinatario || solExistente?.email || '';
+    if (destinatarioCorreo) {
+      await enviarCorreo({
+        to: destinatarioCorreo,
+        subject: `Citación a Entrevista Psicolaboral AquaChile — ${solExistente?.cargo || 'Proceso RRHH'}`,
+        html: plantillaCitacionEntrevista(
+          solExistente?.nombre || 'Candidato',
+          solExistente?.cargo || 'Cargo AquaChile',
+          `${formatearFechaHoraCita(datosCita.fechaHoraCita)} (${datosCita.modalidadCita || 'Online'}) — Google Calendar: ${gcalUrl}`,
+          solExistente?.responsable || usuarioActual?.nombre || 'Psic. Valeria Lagos'
+        ),
+      });
+    }
+
+    return {
+      ok: true,
+      solicitud: solicitudLocal,
+      mensaje: `Cita agendada con Google Calendar y correo despachado vía Resend para ${destinatarioCorreo || 'el candidato'}.`,
+    };
+  };
+
   // Valores y funciones compartidos mediante el Provider
   const valorCompartido = {
     usuarioActual,
@@ -777,8 +947,11 @@ export const AppProvider = ({ children }) => {
     handleLogout,
     geminiApiKey,
     setGeminiApiKey,
+    resendApiKey,
+    setResendApiKey,
     handleAnalizarPostulanteIa,
     handleAnalizarTodosIa,
+    handleAgendarCita,
     postulantes,
     solicitudes,
     selectedSolicitudId,

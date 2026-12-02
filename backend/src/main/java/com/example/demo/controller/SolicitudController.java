@@ -4,11 +4,13 @@ import com.example.demo.Model.Entrevista;
 import com.example.demo.Model.Evaluador;
 import com.example.demo.Model.Postulante;
 import com.example.demo.dto.ActualizarEvaluacionRequest;
+import com.example.demo.dto.AgendarCitaRequest;
 import com.example.demo.dto.CrearSolicitudRequest;
 import com.example.demo.dto.SolicitudDTO;
 import com.example.demo.repositories.EntrevistaRepository;
 import com.example.demo.repositories.EvaluadorRepository;
 import com.example.demo.repositories.PostulanteRepository;
+import com.example.demo.service.ResendEmailService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -28,12 +30,13 @@ public class SolicitudController {
     private final EntrevistaRepository entrevistaRepository;
     private final PostulanteRepository postulanteRepository;
     private final EvaluadorRepository evaluadorRepository;
+    private final ResendEmailService resendEmailService;
 
     @GetMapping
     public ResponseEntity<List<SolicitudDTO>> getAllSolicitudes() {
         List<Entrevista> entrevistas = entrevistaRepository.findAllByOrderByIdDesc();
         List<SolicitudDTO> dtos = entrevistas.stream()
-                .map(this::toDTO)
+                .map(e -> toDTO(e, null))
                 .collect(Collectors.toList());
         return ResponseEntity.ok(dtos);
     }
@@ -60,13 +63,57 @@ public class SolicitudController {
         entrevista.setPostulante(postulante);
         entrevista.setEvaluador(evaluador);
         entrevista.setFecha(LocalDateTime.now());
-        entrevista.setEstado("Pendiente");
+        entrevista.setEstado("Por agendar");
         entrevista.setComentarios(req.getObservaciones());
 
         Entrevista guardada = entrevistaRepository.save(entrevista);
         log.info("Solicitud guardada con ID {} en Oracle DB", guardada.getId());
 
-        return ResponseEntity.ok(toDTO(guardada));
+        return ResponseEntity.ok(toDTO(guardada, null));
+    }
+
+    @PostMapping("/{id}/agendar")
+    public ResponseEntity<SolicitudDTO> agendarCitaEvaluacion(
+            @PathVariable String id,
+            @RequestBody AgendarCitaRequest req,
+            @RequestHeader(value = "X-Resend-Api-Key", required = false) String resendApiKeyHeader) {
+
+        Long numericId = parseId(id);
+        log.info("Agendando cita en Google Calendar y notificando vía Resend para solicitud ID: {}", numericId);
+
+        Entrevista entrevista = entrevistaRepository.findById(numericId)
+                .orElseThrow(() -> new IllegalArgumentException("Solicitud no encontrada con ID: " + id));
+
+        entrevista.setFechaHoraCita(req.getFechaHoraCita());
+        entrevista.setDuracionMinutos(req.getDuracionMinutos() != null ? req.getDuracionMinutos() : 45);
+        entrevista.setModalidadCita(
+                req.getModalidadCita() != null && !req.getModalidadCita().isBlank()
+                        ? req.getModalidadCita()
+                        : "Online (Google Meet)"
+        );
+        entrevista.setEnlaceMeetUbicacion(req.getEnlaceMeetUbicacion());
+        entrevista.setEstado("Agendado");
+
+        if (req.getFechaHoraCita() != null && req.getFechaHoraCita().length() >= 10) {
+            entrevista.setFechaEvaluacion(req.getFechaHoraCita().substring(0, 10));
+        }
+
+        if (req.getNotasCandidato() != null && !req.getNotasCandidato().isBlank()) {
+            entrevista.setComentarios(req.getNotasCandidato());
+        }
+
+        ResendEmailService.ResultadoEnvioCita resultadoEnvio = resendEmailService.agendarYNotificarPorResend(
+                entrevista,
+                req.getNotasCandidato(),
+                req.getEmailDestinatario(),
+                resendApiKeyHeader
+        );
+
+        entrevista.setGoogleCalendarUrl(resultadoEnvio.googleCalendarUrl());
+        entrevista.setCorreoNotificado(resultadoEnvio.correoEnviado());
+
+        Entrevista actualizada = entrevistaRepository.save(entrevista);
+        return ResponseEntity.ok(toDTO(actualizada, resultadoEnvio.mensaje()));
     }
 
     @PutMapping("/{id}")
@@ -103,7 +150,7 @@ public class SolicitudController {
         }
 
         Entrevista actualizada = entrevistaRepository.save(entrevista);
-        return ResponseEntity.ok(toDTO(actualizada));
+        return ResponseEntity.ok(toDTO(actualizada, null));
     }
 
     private Long parseId(String idStr) {
@@ -113,7 +160,7 @@ public class SolicitudController {
         return Long.parseLong(idStr);
     }
 
-    private SolicitudDTO toDTO(Entrevista e) {
+    private SolicitudDTO toDTO(Entrevista e, String mensajeNotificacion) {
         Postulante p = e.getPostulante();
         return SolicitudDTO.builder()
                 .id("SOL-" + e.getId())
@@ -136,6 +183,13 @@ public class SolicitudController {
                 .cv(p != null ? p.getCv() : "CV.pdf")
                 .puntajePromedio(e.getPuntajePromedio() != null ? e.getPuntajePromedio() : 0.0)
                 .transcripcionCompleta(e.getTranscripcionCompleta())
+                .fechaHoraCita(e.getFechaHoraCita())
+                .duracionMinutos(e.getDuracionMinutos())
+                .modalidadCita(e.getModalidadCita())
+                .enlaceMeetUbicacion(e.getEnlaceMeetUbicacion())
+                .googleCalendarUrl(e.getGoogleCalendarUrl())
+                .correoNotificado(e.getCorreoNotificado() != null ? e.getCorreoNotificado() : false)
+                .mensajeNotificacion(mensajeNotificacion)
                 .build();
     }
 }

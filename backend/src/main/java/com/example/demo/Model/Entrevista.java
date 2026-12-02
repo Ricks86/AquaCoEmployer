@@ -22,6 +22,20 @@ public class Entrevista {
 
     private String fechaEvaluacion;
 
+    private String fechaHoraCita;
+
+    private Integer duracionMinutos;
+
+    private String modalidadCita;
+
+    @Column(length = 500)
+    private String enlaceMeetUbicacion;
+
+    @Column(length = 1200)
+    private String googleCalendarUrl;
+
+    private Boolean correoNotificado;
+
     @ManyToOne
     @JoinColumn(name = "postulante_id", nullable = false)
     private Postulante postulante;
@@ -76,4 +90,3 @@ public class Entrevista {
         }
     }
 }
-
