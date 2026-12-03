@@ -119,10 +119,10 @@ public class GeminiCvService {
     }
 
     /**
-     * Consulta la lista de modelos habilitados para la API Key en Google AI Studio
-     * cuando el nombre de modelo por defecto responde 404.
+     * Construye la lista priorizada de modelos Gemini estándar (rápidos y aptos para texto/PDF),
+     * evitando anteponer modelos experimentales/especializados (robotics, tts, image, etc.).
      */
-    private List<String> obtenerModelosDisponibles(String apiKey) {
+    private List<String> obtenerModelosPrioritarios() {
         List<String> candidatos = new ArrayList<>();
         if (geminiModel != null && !geminiModel.isBlank()) {
             candidatos.add(geminiModel.trim());
@@ -132,13 +132,16 @@ public class GeminiCvService {
                 "gemini-2.0-flash",
                 "gemini-flash-latest",
                 "gemini-1.5-flash",
-                "gemini-1.5-pro",
-                "gemini-pro")) {
+                "gemini-1.5-pro")) {
             if (!candidatos.contains(fallback)) {
                 candidatos.add(fallback);
             }
         }
+        return candidatos;
+    }
 
+    private List<String> descubrirModelosAlternativos(String apiKey, List<String> existentes) {
+        List<String> extra = new ArrayList<>();
         try {
             String encodedKey = URLEncoder.encode(apiKey, StandardCharsets.UTF_8);
             String listUrl = "https://generativelanguage.googleapis.com/v1beta/models?key=" + encodedKey;
@@ -150,7 +153,6 @@ public class GeminiCvService {
             HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
             if (resp.statusCode() == 200) {
                 JsonNode root = objectMapper.readTree(resp.body());
-                List<String> descubiertos = new ArrayList<>();
                 for (JsonNode modelNode : root.path("models")) {
                     boolean soportaGenerate = false;
                     for (JsonNode method : modelNode.path("supportedGenerationMethods")) {
@@ -159,31 +161,37 @@ public class GeminiCvService {
                             break;
                         }
                     }
-                    if (soportaGenerate) {
-                        String fullName = modelNode.path("name").asText(""); // ej. "models/gemini-2.0-flash"
-                        String shortName = fullName.startsWith("models/") ? fullName.substring(7) : fullName;
-                        if (!shortName.isEmpty() && !shortName.contains("vision") && !shortName.contains("embedding")) {
-                            descubiertos.add(shortName);
-                        }
+                    if (!soportaGenerate) continue;
+
+                    String fullName = modelNode.path("name").asText("");
+                    String shortName = fullName.startsWith("models/") ? fullName.substring(7) : fullName;
+                    String lower = shortName.toLowerCase();
+                    if (!shortName.isEmpty()
+                            && lower.startsWith("gemini-")
+                            && !lower.contains("vision")
+                            && !lower.contains("embedding")
+                            && !lower.contains("robotics")
+                            && !lower.contains("tts")
+                            && !lower.contains("image")
+                            && !lower.contains("audio")
+                            && !lower.contains("live")
+                            && !lower.contains("computer-use")
+                            && !lower.contains("deep-research")
+                            && !existentes.contains(shortName)) {
+                        extra.add(shortName);
                     }
                 }
-                descubiertos.sort((a, b) -> {
+                extra.sort((a, b) -> {
                     boolean aFlash = a.contains("flash");
                     boolean bFlash = b.contains("flash");
                     if (aFlash != bFlash) return aFlash ? -1 : 1;
                     return a.compareTo(b);
                 });
-                for (String d : descubiertos) {
-                    if (!candidatos.contains(d)) {
-                        candidatos.add(0, d);
-                    }
-                }
             }
         } catch (Exception e) {
-            log.debug("No se pudo listar modelos dinamicamente: {}", e.getMessage());
+            log.debug("No se pudo listar modelos dinámicamente: {}", e.getMessage());
         }
-
-        return candidatos;
+        return extra;
     }
 
     public ResultadoAnalisisIa evaluarCandidato(Postulante postulante, byte[] cvBytes, String mimeType, String apiKeyHeader) {
@@ -248,7 +256,7 @@ public class GeminiCvService {
                 Map.of("inline_data", Map.of("mime_type", mimeType, "data", base64Doc))
         );
 
-        List<String> modelos = obtenerModelosDisponibles(apiKey);
+        List<String> modelos = obtenerModelosPrioritarios();
         String encodedKey = URLEncoder.encode(apiKey, StandardCharsets.UTF_8);
         Exception ultimoError = null;
 
@@ -257,7 +265,6 @@ public class GeminiCvService {
                 return enviarPeticionModelo(modelo, encodedKey, partsConAdjunto);
             } catch (Exception e) {
                 ultimoError = e;
-                // Si el modelo falló pero tenemos el texto extraído del PDF válido, reintentar sin inline_data en ese modelo
                 if (!textoExtraidoPdf.isBlank()) {
                     try {
                         List<Map<String, Object>> partsSoloTexto = List.of(Map.of("text", prompt));
@@ -266,6 +273,15 @@ public class GeminiCvService {
                         ultimoError = e2;
                     }
                 }
+            }
+        }
+
+        // Solo si todos los modelos estándar fallaron, consultamos /v1beta/models
+        for (String modeloExtra : descubrirModelosAlternativos(apiKey, modelos)) {
+            try {
+                return enviarPeticionModelo(modeloExtra, encodedKey, partsConAdjunto);
+            } catch (Exception e) {
+                ultimoError = e;
             }
         }
 

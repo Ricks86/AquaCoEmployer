@@ -288,8 +288,53 @@ const normalizarEstadoSelect = (estadoRaw) => {
               className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 border border-slate-300 rounded-md text-slate-700 font-semibold text-xs transition-colors cursor-pointer mt-2"
             >
               <Download className="w-3.5 h-3.5 text-slate-500" />
-              <span>Descargar {nombreCv}</span>
+              <span>{postulante?.sharePointCvUrl ? 'Abrir CV en SharePoint' : `Descargar ${nombreCv}`}</span>
+              {postulante?.sharePointCvUrl && <ExternalLink className="w-3 h-3 text-slate-500" />}
             </button>
+
+            {/* Enlaces de SharePoint / Microsoft Forms */}
+            {(postulante?.sharePointFolderUrl ||
+              postulante?.sharePointPautaUrl ||
+              postulante?.sharePointInformeUrl ||
+              postulante?.sharePointDescriptorUrl ||
+              (Array.isArray(postulante?.documentosSharePoint) && postulante.documentosSharePoint.length > 0)) && (
+              <div className="mt-3 p-3 rounded-lg bg-sky-50/70 border border-sky-200 space-y-1.5 text-[11px]">
+                <div className="font-bold text-sky-900">Expediente SharePoint</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { label: 'Carpeta', url: postulante.sharePointFolderUrl },
+                    { label: 'Pauta', url: postulante.sharePointPautaUrl },
+                    { label: 'Informe', url: postulante.sharePointInformeUrl },
+                    { label: 'Descriptor', url: postulante.sharePointDescriptorUrl },
+                  ]
+                    .filter((item) => Boolean(item.url))
+                    .map((item) => (
+                      <a
+                        key={item.label}
+                        href={item.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white border border-sky-200 text-sky-700 hover:bg-sky-100 font-medium"
+                      >
+                        <span>{item.label}</span>
+                        <ExternalLink className="w-2.5 h-2.5" />
+                      </a>
+                    ))}
+                  {(postulante.documentosSharePoint || []).map((doc, idx) => (
+                    <a
+                      key={`sp-doc-${idx}`}
+                      href={doc.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white border border-sky-200 text-sky-700 hover:bg-sky-100 font-medium"
+                    >
+                      <span>{doc.nombre}</span>
+                      <ExternalLink className="w-2.5 h-2.5" />
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
 

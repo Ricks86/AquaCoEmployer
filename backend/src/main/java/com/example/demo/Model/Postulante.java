@@ -27,6 +27,11 @@ public class Postulante {
 
     private String cv;
 
+    @Lob
+    @Basic(fetch = FetchType.LAZY)
+    @Column(name = "CV_CONTENIDO")
+    private byte[] cvContenido;
+
     @Column(name = "FORMS_RESPONSE_ID", unique = true, length = 150)
     private String formsResponseId;
 

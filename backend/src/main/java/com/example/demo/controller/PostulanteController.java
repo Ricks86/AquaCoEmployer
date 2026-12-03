@@ -127,6 +127,18 @@ public class PostulanteController {
     }
 
     private void aplicarDatosForms(Postulante postulante, PowerAutomatePostulanteRequest request) {
+        if (request.getNombre() != null && !request.getNombre().isBlank()) {
+            postulante.setNombre(request.getNombre().trim());
+        }
+        if (request.getEmail() != null && !request.getEmail().isBlank()) {
+            postulante.setEmail(request.getEmail().trim());
+        }
+        if (request.getTel() != null && !request.getTel().isBlank()) {
+            postulante.setTel(request.getTel().trim());
+        }
+        if (request.getObservaciones() != null && !request.getObservaciones().isBlank()) {
+            postulante.setObservaciones(request.getObservaciones());
+        }
         postulante.setFormsResponseId(request.getResponseId());
         postulante.setReclutador(request.getReclutador());
         postulante.setOrigenCandidato(request.getOrigenCandidato());
@@ -256,6 +268,9 @@ public class PostulanteController {
         p.setCargo(cargo);
         p.setFecha(LocalDate.now().toString());
         p.setCv(cvFileName);
+        if (cvBytes != null && cvBytes.length > 0) {
+            p.setCvContenido(cvBytes);
+        }
         p.setObservaciones(observaciones);
         p.setEstado(Estado.PENDIENTE);
 
@@ -278,6 +293,7 @@ public class PostulanteController {
     }
 
     @PostMapping("/{id}/analizar-ia")
+    @Transactional
     public ResponseEntity<PostulanteDTO> analizarPostulanteConIa(
             @PathVariable Long id,
             @RequestHeader(value = "X-Gemini-Api-Key", required = false) String apiKeyHeader) {
@@ -287,7 +303,7 @@ public class PostulanteController {
             return ResponseEntity.notFound().build();
         }
 
-        byte[] cvBytes = leerBytesCvSiExiste(p.getCv());
+        byte[] cvBytes = leerBytesCvSiExiste(p);
         String mimeType = (p.getCv() != null && p.getCv().toLowerCase().endsWith(".pdf")) ? "application/pdf" : "text/plain";
 
         GeminiCvService.ResultadoAnalisisIa analisis = geminiCvService.evaluarCandidato(p, cvBytes, mimeType, apiKeyHeader);
@@ -299,12 +315,13 @@ public class PostulanteController {
     }
 
     @PostMapping("/analizar-todos")
+    @Transactional
     public ResponseEntity<List<PostulanteDTO>> analizarTodosConIa(
             @RequestHeader(value = "X-Gemini-Api-Key", required = false) String apiKeyHeader) {
 
         List<Postulante> postulantes = postulanteRepository.findAllByOrderByIdDesc();
         for (Postulante p : postulantes) {
-            byte[] cvBytes = leerBytesCvSiExiste(p.getCv());
+            byte[] cvBytes = leerBytesCvSiExiste(p);
             String mimeType = (p.getCv() != null && p.getCv().toLowerCase().endsWith(".pdf")) ? "application/pdf" : "text/plain";
             GeminiCvService.ResultadoAnalisisIa analisis = geminiCvService.evaluarCandidato(p, cvBytes, mimeType, apiKeyHeader);
             p.setPuntajeIa(analisis.puntaje());
@@ -319,15 +336,28 @@ public class PostulanteController {
     }
 
     @GetMapping("/{id}/cv")
+    @Transactional(readOnly = true)
     public ResponseEntity<Resource> downloadCv(@PathVariable Long id) {
         Postulante p = postulanteRepository.findById(id).orElse(null);
         if (p == null || p.getCv() == null) {
             return ResponseEntity.notFound().build();
         }
 
+        byte[] bytesEnBd = p.getCvContenido();
+        if (bytesEnBd != null && bytesEnBd.length > 0) {
+            MediaType contentType = p.getCv().toLowerCase().endsWith(".pdf")
+                    ? MediaType.APPLICATION_PDF
+                    : MediaType.APPLICATION_OCTET_STREAM;
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + p.getCv() + "\"")
+                    .contentType(contentType)
+                    .body(new org.springframework.core.io.ByteArrayResource(bytesEnBd));
+        }
+
         File file = new File(UPLOAD_DIR, p.getCv());
         if (!file.exists()) {
-            byte[] placeholder = ("Currículum Vitae de: " + p.getNombre() + "\nCargo: " + p.getCargo().getNombre()).getBytes();
+            String cargoNombre = p.getCargo() != null ? p.getCargo().getNombre() : "General";
+            byte[] placeholder = ("Currículum Vitae de: " + p.getNombre() + "\nCargo: " + cargoNombre).getBytes();
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + p.getCv() + "\"")
                     .contentType(MediaType.APPLICATION_OCTET_STREAM)
@@ -341,14 +371,20 @@ public class PostulanteController {
                 .body(resource);
     }
 
-    private byte[] leerBytesCvSiExiste(String cvName) {
+    private byte[] leerBytesCvSiExiste(Postulante p) {
+        if (p.getCvContenido() != null && p.getCvContenido().length > 0) {
+            return p.getCvContenido();
+        }
+        String cvName = p.getCv();
         if (cvName == null || cvName.isBlank()) {
             return null;
         }
         try {
             File file = new File(UPLOAD_DIR, cvName);
             if (file.exists() && file.isFile()) {
-                return Files.readAllBytes(file.toPath());
+                byte[] bytes = Files.readAllBytes(file.toPath());
+                p.setCvContenido(bytes);
+                return bytes;
             }
         } catch (IOException e) {
             log.warn("No se pudo leer archivo CV {}: {}", cvName, e.getMessage());

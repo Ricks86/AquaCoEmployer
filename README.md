@@ -183,11 +183,14 @@ export ORACLE_DB_USERNAME=dev_Aqua
 export ORACLE_DB_PASSWORD="tu_password_oracle"
 export TNS_ADMIN="$HOME/.oracle_wallet_sac"
 
-# Opcionales para habilitar IA y envío real de correos
+# Opcionales para habilitar IA, correos e integración con Microsoft Forms / Power Automate
 export GEMINI_API_KEY="tu_gemini_api_key"
 export RESEND_API_KEY="tu_resend_api_key"
 export RESEND_FROM_EMAIL="AquaChile RRHH <onboarding@resend.dev>"
+export POWER_AUTOMATE_TOKEN="tu_token_secreto_power_automate"
 ```
+
+> **Modo túnel seguro (Power Automate):** Si expones el backend mediante ngrok o Cloudflare Tunnel para recibir `POST /api/postulantes/desde-forms`, arranca Spring Boot con `--spring.profiles.active=integration-tunnel` para bloquear el resto de endpoints con `404`.
 
 ### Arranque Rápido (Todo el Proyecto)
 Puedes usar los scripts incluidos en la raíz:

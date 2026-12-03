@@ -1,0 +1,81 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 1630 >>
+stream
+BT
+/F1 10 Tf
+45 760 Td
+14 TL
+(CURRICULUM VITAE - DESARROLLADOR FULL STACK SENIOR) Tj
+T*
+(Nombre: Valentina Paz Riquelme Paredes | Puerto Montt, Chile) Tj
+T*
+(Email: valentina.riquelme@ejemplo.cl | Tel: +56 9 8412 3390) Tj
+T*
+( ) Tj
+T*
+(RESUMEN PROFESIONAL) Tj
+T*
+(Ingeniera Civil en Informatica con 7 anos de experiencia disenando arquitecturas web) Tj
+T*
+(escalables con Java Spring Boot, React, TypeScript, Docker y Oracle Cloud Autonomous DB.) Tj
+T*
+(Liderazgo tecnico de celulas agiles \(Scrum\) y automatizacion CI/CD en entornos productivos.) Tj
+T*
+( ) Tj
+T*
+(EXPERIENCIA LABORAL) Tj
+T*
+(1. Tech Lead Full Stack - SalmonTech Sur \(2022 - 2026\)) Tj
+T*
+(- Diseno de microservicios REST en Spring Boot 3 \(Java 21\) con Oracle DB y Redis.) Tj
+T*
+(- Desarrollo de aplicaciones SPA en React 19 + Tailwind CSS + pruebas con Vitest y JUnit.) Tj
+T*
+(- Integracion de APIs de Google Gemini IA, webhooks corporativos y autenticacion JWT/OAuth2.) Tj
+T*
+(- Reduccion de tiempos de respuesta en 45% mediante optimizacion SQL e indices compuestos.) Tj
+T*
+(2. Desarrollador Full Stack Semi-Senior - AustralCloud \(2019 - 2022\)) Tj
+T*
+(- Construccion de portales operativos para trazabilidad acuicola y control de planta.) Tj
+T*
+(- Implementacion de pipelines GitHub Actions, pruebas automatizadas y despliegues en AWS/OCI.) Tj
+T*
+( ) Tj
+T*
+(FORMACION Y CERTIFICACIONES) Tj
+T*
+(- Ingenieria Civil en Informatica - Universidad Austral de Chile \(2018\)) Tj
+T*
+(- Oracle Cloud Infrastructure Developer Professional | AWS Certified Developer) Tj
+T*
+(- Ingles tecnico avanzado \(C1\) | Disponibilidad inmediata en Region de Los Lagos.) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000001922 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1992
+%%EOF

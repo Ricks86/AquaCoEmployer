@@ -376,43 +376,22 @@ export const AppProvider = ({ children }) => {
    * Analiza y actualiza el ranking IA de todos los postulantes recibidos usando Google Gemini API.
    * Los postulantes sin CV físico o con CV corrupto quedan con puntaje 0.
    */
-  const handleAnalizarTodosIa = async (apiKeyOverride) => {
+  const handleAnalizarTodosIa = async (apiKeyOverride, onProgreso) => {
     const keyActiva = (apiKeyOverride !== undefined ? apiKeyOverride : geminiApiKey || '').trim();
+    const lista = [...postulantes];
 
-    if (backendStatus.connected) {
-      try {
-        const res = await fetch(`${API_BASE}/api/postulantes/analizar-todos`, {
-          method: 'POST',
-          headers: keyActiva ? { 'X-Gemini-Api-Key': keyActiva } : {},
-        });
-        if (res.ok) {
-          const listaActualizada = await res.json();
-          const huboFalloHttp =
-            Array.isArray(listaActualizada) &&
-            listaActualizada.some((item) =>
-              (item?.resumenIa || '').includes('No se pudo completar el análisis del CV con Gemini IA:')
-            );
-          if (Array.isArray(listaActualizada) && !huboFalloHttp) {
-            setPostulantes(listaActualizada);
-            return true;
-          }
-        }
-      } catch (err) {
-        console.warn('Verificando archivos CV localmente:', err);
-      }
-    }
-
-    const nuevaLista = [];
-    for (const p of postulantes) {
-      const cvBytes = await obtenerBytesCvReales(p);
-      const ev = await evaluarPostulanteConGemini(p, keyActiva, cvBytes);
-      nuevaLista.push({
-        ...p,
-        puntajeIa: ev.puntajeIa,
-        resumenIa: ev.resumenIa,
+    for (let i = 0; i < lista.length; i += 1) {
+      const p = lista[i];
+      onProgreso?.({
+        actual: i + 1,
+        total: lista.length,
+        id: p.id,
+        nombre: p.nombre,
+        cargo: p.cargo,
       });
+      await handleAnalizarPostulanteIa(p.id, keyActiva);
     }
-    setPostulantes(nuevaLista);
+
     return true;
   };
 
@@ -420,6 +399,11 @@ export const AppProvider = ({ children }) => {
    * Descarga o abre el archivo de currículum vitae de un postulante.
    */
   const handleDescargarCv = (postulanteId) => {
+    const postulante = postulantes.find((p) => String(p.id) === String(postulanteId));
+    if (postulante?.sharePointCvUrl) {
+      window.open(postulante.sharePointCvUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
     const url = `${API_BASE}/api/postulantes/${postulanteId}/cv`;
     window.open(url, '_blank');
   };

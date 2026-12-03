@@ -2,6 +2,7 @@ package com.example.demo.config;
 
 import com.example.demo.Model.*;
 import com.example.demo.repositories.*;
+import com.example.demo.service.PdfDemoGenerator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
@@ -86,7 +87,8 @@ public class DataInitializer implements CommandLineRunner {
 
             log.info("Datos sembrados exitosamente en Oracle Cloud Autonomous Database.");
         } else {
-            log.info("La base de datos ya contiene postulantes. No es necesario sembrar datos.");
+            log.info("La base de datos ya contiene postulantes. Verificando CVs de prueba faltantes...");
+            rellenarCvsDePruebaFaltantes();
         }
 
         // 6. Banco de preguntas psicolaborales y técnicas si la tabla está vacía
@@ -160,10 +162,42 @@ public class DataInitializer implements CommandLineRunner {
         p.setCargo(cargo);
         p.setFecha(fecha);
         p.setCv(cv);
+        String familiaNombre = cargo.getFamilia() != null ? cargo.getFamilia().getNombre() : "General";
+        p.setCvContenido(PdfDemoGenerator.generarCvDemo(nombre, cargo.getNombre(), familiaNombre, null));
         p.setPuntajeIa(puntajeIa);
         p.setResumenIa(resumenIa);
         p.setEstado(Estado.PENDIENTE);
         return postulanteRepository.save(p);
+    }
+
+    private void rellenarCvsDePruebaFaltantes() {
+        for (Postulante p : postulanteRepository.findAll()) {
+            boolean esSharePoint = "CV en SharePoint".equalsIgnoreCase(p.getCv());
+            boolean sinBytes = p.getCvContenido() == null || p.getCvContenido().length == 0;
+            boolean generadoConTextoBasura = p.getResumenIa() != null
+                    && (p.getResumenIa().contains("texto sin sentido")
+                    || p.getResumenIa().contains("asdasd"));
+
+            if (!esSharePoint && (sinBytes || generadoConTextoBasura)) {
+                if (p.getCv() == null || p.getCv().isBlank() || !p.getCv().toLowerCase().endsWith(".pdf")) {
+                    p.setCv("CV_" + p.getNombre().replaceAll("\\s+", "_") + ".pdf");
+                }
+                String cargoNombre = p.getCargo() != null ? p.getCargo().getNombre() : "Cargo General";
+                String familiaNombre = (p.getCargo() != null && p.getCargo().getFamilia() != null)
+                        ? p.getCargo().getFamilia().getNombre()
+                        : "AquaChile";
+                p.setCvContenido(PdfDemoGenerator.generarCvDemo(
+                        p.getNombre(),
+                        cargoNombre,
+                        familiaNombre,
+                        null
+                ));
+                p.setPuntajeIa(0);
+                p.setResumenIa("CV de prueba cargado en Oracle DB. Listo para evaluar con Gemini IA.");
+                postulanteRepository.save(p);
+                log.info("CV PDF de prueba generado en Oracle DB para postulante ID {} ({})", p.getId(), p.getNombre());
+            }
+        }
     }
 
     private void createEntrevista(Postulante postulante, Evaluador evaluador, String estado, String fecha, String fechaEval, String comentarios, boolean c1, boolean c2, boolean c3, boolean c4) {
