@@ -1,5 +1,7 @@
 package com.example.demo.dto;
 
+import java.util.List;
+
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -19,6 +21,18 @@ public class PostulanteDTO {
     private String fecha;
     private String cv;
     private String observaciones;
+    private String reclutador;
+    private String origenCandidato;
+    private String ubicacionCargo;
+    private String requiereReferencias;
+    private String ceco;
+    private String candidatoReferido;
     private Integer puntajeIa;
     private String resumenIa;
+    private String sharePointFolderUrl;
+    private String sharePointCvUrl;
+    private String sharePointPautaUrl;
+    private String sharePointInformeUrl;
+    private String sharePointDescriptorUrl;
+    private List<DocumentoSharePointDTO> documentosSharePoint;
 }

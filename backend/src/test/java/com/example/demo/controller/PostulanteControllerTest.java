@@ -4,7 +4,9 @@ import com.example.demo.Model.Cargo;
 import com.example.demo.Model.Estado;
 import com.example.demo.Model.Familia;
 import com.example.demo.Model.Postulante;
+import com.example.demo.dto.DocumentoSharePointRequest;
 import com.example.demo.dto.PostulanteDTO;
+import com.example.demo.dto.PowerAutomatePostulanteRequest;
 import com.example.demo.repositories.CargoRepository;
 import com.example.demo.repositories.FamiliaRepository;
 import com.example.demo.repositories.PostulanteRepository;
@@ -18,6 +20,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.ResponseEntity;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 import java.util.Optional;
@@ -116,5 +119,128 @@ class PostulanteControllerTest {
         verify(familiaRepository, times(1)).findByNombreIgnoreCase("Operaciones");
         verify(cargoRepository, times(1)).findByNombreIgnoreCase("Supervisor de Centro");
         verify(postulanteRepository, times(1)).save(any(Postulante.class));
+    }
+
+    @Test
+    @DisplayName("POST /api/postulantes/desde-forms: Crea postulante desde Forms")
+    void testFormsIntegrationCreatesApplicant() {
+        ReflectionTestUtils.setField(postulanteController, "powerAutomateToken", "token-configurado");
+        PowerAutomatePostulanteRequest request = new PowerAutomatePostulanteRequest();
+        request.setResponseId("forms-response-new");
+        request.setNombre("Diego Valenzuela");
+        request.setEmail("diego@aquachile.cl");
+        request.setTel("+56987654321");
+        request.setCargo("Supervisor de Centro");
+        request.setFamilia("Operaciones");
+        request.setCvSharePointUrl("https://contoso.sharepoint.com/sites/rrhh/cv.pdf");
+
+        when(postulanteRepository.findByFormsResponseId("forms-response-new")).thenReturn(Optional.empty());
+        when(familiaRepository.findByNombreIgnoreCase("Operaciones")).thenReturn(Optional.of(familia));
+        when(cargoRepository.findByNombreIgnoreCase("Supervisor de Centro")).thenReturn(Optional.of(cargo));
+        when(postulanteRepository.save(any(Postulante.class))).thenAnswer(invocation -> {
+            Postulante saved = invocation.getArgument(0);
+            saved.setId(101L);
+            return saved;
+        });
+
+        ResponseEntity<?> response = postulanteController.recibirPostulanteDesdeForms(
+                request,
+                "token-configurado"
+        );
+
+        assertEquals(200, response.getStatusCode().value());
+        assertInstanceOf(PostulanteDTO.class, response.getBody());
+        PostulanteDTO body = (PostulanteDTO) response.getBody();
+        assertEquals("Diego Valenzuela", body.getNombre());
+        assertEquals("https://contoso.sharepoint.com/sites/rrhh/cv.pdf", body.getSharePointCvUrl());
+        verify(postulanteRepository).save(any(Postulante.class));
+        verifyNoInteractions(geminiCvService, resendEmailService);
+    }
+
+    @Test
+    @DisplayName("POST /api/postulantes/desde-forms: Rechaza token inválido")
+    void testFormsIntegrationRejectsInvalidToken() {
+        ReflectionTestUtils.setField(postulanteController, "powerAutomateToken", "token-configurado");
+
+        ResponseEntity<?> response = postulanteController.recibirPostulanteDesdeForms(
+                new PowerAutomatePostulanteRequest(),
+                "token-incorrecto"
+        );
+
+        assertEquals(401, response.getStatusCode().value());
+        verifyNoInteractions(postulanteRepository, cargoRepository, familiaRepository);
+    }
+
+    @Test
+    @DisplayName("POST /api/postulantes/desde-forms: Reintento actualiza los enlaces sin duplicar")
+    void testFormsIntegrationRetryUpdatesExistingApplicant() {
+        ReflectionTestUtils.setField(postulanteController, "powerAutomateToken", "token-configurado");
+        postulante.setFormsResponseId("forms-response-123");
+
+        PowerAutomatePostulanteRequest request = new PowerAutomatePostulanteRequest();
+        request.setResponseId("forms-response-123");
+        request.setNombre("Diego Valenzuela");
+        request.setCargo("Supervisor de Centro");
+        request.setFamilia("Operaciones");
+        request.setReclutador("Reclutador de prueba");
+        request.setOrigenCandidato("Referido");
+        request.setUbicacionCargo("Puerto Montt");
+        request.setRequiereReferencias("Sí");
+        request.setCeco("00123");
+        request.setCandidatoReferido("Sí");
+        request.setCarpetaSharePointUrl("https://contoso.sharepoint.com/sites/rrhh/carpeta");
+        request.setCvSharePointUrl("https://contoso.sharepoint.com/sites/rrhh/cv.pdf");
+        DocumentoSharePointRequest documento = new DocumentoSharePointRequest();
+        documento.setNombre("CV.pdf");
+        documento.setUrl("https://contoso.sharepoint.com/sites/rrhh/cv.pdf");
+        documento.setTipoContenido("application/pdf");
+        DocumentoSharePointRequest anexo = new DocumentoSharePointRequest();
+        anexo.setNombre("Anexo.pdf");
+        anexo.setUrl("https://contoso.sharepoint.com/sites/rrhh/anexo.pdf");
+        request.setDocumentosSharePoint(List.of(documento, anexo));
+
+        when(postulanteRepository.findByFormsResponseId("forms-response-123"))
+                .thenReturn(Optional.of(postulante));
+        when(postulanteRepository.save(postulante)).thenReturn(postulante);
+
+        ResponseEntity<?> response = postulanteController.recibirPostulanteDesdeForms(
+                request,
+                "token-configurado"
+        );
+
+        assertEquals(200, response.getStatusCode().value());
+        assertInstanceOf(PostulanteDTO.class, response.getBody());
+        assertEquals(2, ((PostulanteDTO) response.getBody()).getDocumentosSharePoint().size());
+        assertEquals("https://contoso.sharepoint.com/sites/rrhh/cv.pdf", postulante.getSharePointCvUrl());
+        assertEquals("Reclutador de prueba", postulante.getReclutador());
+        assertEquals("Puerto Montt", postulante.getUbicacionCargo());
+        assertEquals("00123", postulante.getCeco());
+        assertEquals(2, postulante.getDocumentosSharePoint().size());
+        assertEquals("Anexo.pdf", postulante.getDocumentosSharePoint().get(1).getNombre());
+        verify(postulanteRepository).save(postulante);
+        verifyNoInteractions(cargoRepository, familiaRepository);
+    }
+
+    @Test
+    @DisplayName("POST /api/postulantes/desde-forms: Rechaza enlaces ajenos a SharePoint")
+    void testFormsIntegrationRejectsExternalDocumentUrls() {
+        ReflectionTestUtils.setField(postulanteController, "powerAutomateToken", "token-configurado");
+        PowerAutomatePostulanteRequest request = new PowerAutomatePostulanteRequest();
+        request.setResponseId("forms-response-456");
+        request.setNombre("Diego Valenzuela");
+        request.setCargo("Supervisor de Centro");
+        request.setFamilia("Operaciones");
+        DocumentoSharePointRequest documento = new DocumentoSharePointRequest();
+        documento.setNombre("Enlace inválido");
+        documento.setUrl("https://otro-dominio.example/documento.pdf");
+        request.setDocumentosSharePoint(List.of(documento));
+
+        ResponseEntity<?> response = postulanteController.recibirPostulanteDesdeForms(
+                request,
+                "token-configurado"
+        );
+
+        assertEquals(400, response.getStatusCode().value());
+        verifyNoInteractions(postulanteRepository, cargoRepository, familiaRepository);
     }
 }

@@ -10,10 +10,13 @@ spring:
       max-file-size: 15MB
       max-request-size: 15MB
   datasource:
-    url: jdbc:oracle:thin:@aquacoemployer_high?TNS_ADMIN=${TNS_ADMIN:${user.home}/.oracle_wallet_sac}
+    url: jdbc:oracle:thin:@aquacoemployer_high
     username: ${ORACLE_DB_USERNAME:dev_Aqua}
     password: ${ORACLE_DB_PASSWORD:}
     driver-class-name: oracle.jdbc.OracleDriver
+    hikari:
+      data-source-properties:
+        oracle.net.tns_admin: ${TNS_ADMIN:${user.home}/.oracle_wallet_sac}
   jpa:
     hibernate:
       ddl-auto: update
@@ -29,3 +32,7 @@ gemini:
 resend:
   api-key: ${RESEND_API_KEY:}
   from-email: ${RESEND_FROM_EMAIL:AquaChile RRHH <onboarding@resend.dev>}
+
+integracion:
+  power-automate:
+    token: ${POWER_AUTOMATE_TOKEN:}

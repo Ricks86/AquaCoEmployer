@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Entity
@@ -26,8 +27,52 @@ public class Postulante {
 
     private String cv;
 
+    @Column(name = "FORMS_RESPONSE_ID", unique = true, length = 150)
+    private String formsResponseId;
+
+    @Column(name = "SHAREPOINT_FOLDER_URL", length = 2000)
+    private String sharePointFolderUrl;
+
+    @Column(name = "SHAREPOINT_CV_URL", length = 2000)
+    private String sharePointCvUrl;
+
+    @Column(name = "SHAREPOINT_PAUTA_URL", length = 2000)
+    private String sharePointPautaUrl;
+
+    @Column(name = "SHAREPOINT_INFORME_URL", length = 2000)
+    private String sharePointInformeUrl;
+
+    @Column(name = "SHAREPOINT_DESCRIPTOR_URL", length = 2000)
+    private String sharePointDescriptorUrl;
+
+    @ElementCollection
+    @CollectionTable(
+            name = "POSTULANTE_DOCUMENTOS_SP",
+            joinColumns = @JoinColumn(name = "POSTULANTE_ID")
+    )
+    @OrderColumn(name = "ORDEN")
+    private List<DocumentoSharePoint> documentosSharePoint = new ArrayList<>();
+
     @Column(length = 1000)
     private String observaciones;
+
+    @Column(name = "RECLUTADOR", length = 200)
+    private String reclutador;
+
+    @Column(name = "ORIGEN_CANDIDATO", length = 200)
+    private String origenCandidato;
+
+    @Column(name = "UBICACION_CARGO", length = 250)
+    private String ubicacionCargo;
+
+    @Column(name = "REQUIERE_REFERENCIAS", length = 100)
+    private String requiereReferencias;
+
+    @Column(name = "CECO", length = 100)
+    private String ceco;
+
+    @Column(name = "CANDIDATO_REFERIDO", length = 100)
+    private String candidatoReferido;
 
     private Integer puntajeIa;
 
