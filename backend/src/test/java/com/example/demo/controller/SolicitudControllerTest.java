@@ -5,11 +5,13 @@ import com.example.demo.Model.Entrevista;
 import com.example.demo.Model.Evaluador;
 import com.example.demo.Model.Postulante;
 import com.example.demo.dto.ActualizarEvaluacionRequest;
+import com.example.demo.dto.AgendarCitaRequest;
 import com.example.demo.dto.CrearSolicitudRequest;
 import com.example.demo.dto.SolicitudDTO;
 import com.example.demo.repositories.EntrevistaRepository;
 import com.example.demo.repositories.EvaluadorRepository;
 import com.example.demo.repositories.PostulanteRepository;
+import com.example.demo.service.ResendEmailService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -18,6 +20,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -38,6 +41,9 @@ class SolicitudControllerTest {
 
     @Mock
     private EvaluadorRepository evaluadorRepository;
+
+    @Mock
+    private ResendEmailService resendEmailService;
 
     @InjectMocks
     private SolicitudController solicitudController;
@@ -130,5 +136,40 @@ class SolicitudControllerTest {
         assertTrue(entrevista.getCriterioFitCultural());
         verify(entrevistaRepository, times(1)).findById(50L);
         verify(entrevistaRepository, times(1)).save(entrevista);
+    }
+
+    @Test
+    @DisplayName("POST /api/solicitudes/{id}/agendar: Agenda cita y valida fecha/ID")
+    void testAgendarCitaEvaluacion() {
+        AgendarCitaRequest req = new AgendarCitaRequest();
+        assertThrows(ResponseStatusException.class,
+                () -> solicitudController.agendarCitaEvaluacion("SOL-50", req, null));
+        assertThrows(ResponseStatusException.class,
+                () -> solicitudController.agendarCitaEvaluacion("NO_NUM", req, null));
+
+        req.setFechaHoraCita("2026-12-20T11:00");
+        req.setDuracionMinutos(45);
+        req.setModalidadCita("Online (Google Meet)");
+        req.setEnlaceMeetUbicacion("https://meet.google.com/abc-defg-hij");
+        req.setNotasCandidato("Traer CI.");
+
+        when(entrevistaRepository.findById(50L)).thenReturn(Optional.of(entrevista));
+        when(resendEmailService.agendarYNotificarPorResend(any(), any(), any(), any()))
+                .thenReturn(new ResendEmailService.ResultadoEnvioCita(true, "Enviado", "https://calendar.google.com/test"));
+        when(entrevistaRepository.save(any(Entrevista.class))).thenReturn(entrevista);
+
+        ResponseEntity<SolicitudDTO> res = solicitudController.agendarCitaEvaluacion("SOL-50", req, "re_123");
+        assertNotNull(res.getBody());
+        assertEquals("Agendado", res.getBody().getEstado());
+        assertEquals(Boolean.TRUE, res.getBody().getCorreoNotificado());
+
+        // Dictamen Aprobado dispara notificarDictamenFinal
+        ActualizarEvaluacionRequest evalReq = new ActualizarEvaluacionRequest();
+        evalReq.setEstado("Aprobado");
+        evalReq.setNotificarCandidato(true);
+        when(resendEmailService.notificarDictamenFinal(any(), any()))
+                .thenReturn(new ResendEmailService.ResultadoEnvioCita(true, "Dictamen enviado", null));
+        ResponseEntity<SolicitudDTO> evalRes = solicitudController.updateEvaluacion("50", evalReq, "re_123");
+        assertEquals("Dictamen enviado", evalRes.getBody().getMensajeNotificacion());
     }
 }

@@ -243,4 +243,36 @@ class PostulanteControllerTest {
         assertEquals(400, response.getStatusCode().value());
         verifyNoInteractions(postulanteRepository, cargoRepository, familiaRepository);
     }
+
+    @Test
+    @DisplayName("POST /api/postulantes/{id}/analizar-ia, /analizar-todos y GET /{id}/cv desde Oracle BLOB")
+    void testAnalizarIaYDescargarCvDesdeBd() {
+        byte[] pdfBytes = com.example.demo.service.PdfDemoGenerator.generarCvDemo(
+                "Diego Valenzuela", "Supervisor", "Operaciones", null);
+        postulante.setCvContenido(pdfBytes);
+
+        when(postulanteRepository.findById(100L)).thenReturn(Optional.of(postulante));
+        when(postulanteRepository.findById(999L)).thenReturn(Optional.empty());
+        when(postulanteRepository.findAllByOrderByIdDesc()).thenReturn(List.of(postulante));
+        when(postulanteRepository.save(any(Postulante.class))).thenReturn(postulante);
+        when(geminiCvService.evaluarCandidato(any(), any(), any(), any()))
+                .thenReturn(new GeminiCvService.ResultadoAnalisisIa(88, "Muy buen ajuste"));
+
+        ResponseEntity<PostulanteDTO> ind = postulanteController.analizarPostulanteConIa(100L, "AIza123");
+        assertEquals(200, ind.getStatusCode().value());
+        assertEquals(88, ind.getBody().getPuntajeIa());
+        assertEquals(404, postulanteController.analizarPostulanteConIa(999L, null).getStatusCode().value());
+
+        ResponseEntity<List<PostulanteDTO>> todos = postulanteController.analizarTodosConIa("AIza123");
+        assertEquals(200, todos.getStatusCode().value());
+        assertEquals(1, todos.getBody().size());
+
+        var dlOk = postulanteController.downloadCv(100L);
+        assertEquals(200, dlOk.getStatusCode().value());
+        assertEquals(404, postulanteController.downloadCv(999L).getStatusCode().value());
+
+        postulante.setCvContenido(null);
+        var dlPlaceholder = postulanteController.downloadCv(100L);
+        assertEquals(200, dlPlaceholder.getStatusCode().value());
+    }
 }

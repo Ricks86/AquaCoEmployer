@@ -5,6 +5,7 @@ import com.example.demo.dto.LoginRequest;
 import com.example.demo.dto.RegistroRequest;
 import com.example.demo.dto.UsuarioDTO;
 import com.example.demo.repositories.EvaluadorRepository;
+import com.example.demo.service.JwtService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -22,6 +23,7 @@ import java.util.Optional;
 public class AuthController {
 
     private final EvaluadorRepository evaluadorRepository;
+    private final JwtService jwtService;
 
     @PostMapping("/registro")
     public ResponseEntity<?> registrar(@RequestBody RegistroRequest req) {
@@ -92,6 +94,7 @@ public class AuthController {
                 .nombre(ev.getNombre())
                 .email(ev.getEmail())
                 .cargo(ev.getCargo() != null && !ev.getCargo().isBlank() ? ev.getCargo() : "Recursos Humanos")
+                .token(jwtService.generarToken(ev))
                 .build();
     }
 }

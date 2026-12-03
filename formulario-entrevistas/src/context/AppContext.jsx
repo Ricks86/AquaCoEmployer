@@ -123,11 +123,17 @@ export const AppProvider = ({ children }) => {
       nombre: usuario.nombre,
       email: normalizarEmail(usuario.email),
       cargo: usuario.cargo || 'Recursos Humanos',
+      ...(usuario.token ? { token: usuario.token } : {}),
     };
     setUsuarioActual(datosPublicos);
     localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(datosPublicos));
     return datosPublicos;
   };
+
+  const authHeaders = (extra = {}) => ({
+    ...(usuarioActual?.token ? { Authorization: `Bearer ${usuarioActual.token}` } : {}),
+    ...extra,
+  });
 
   /**
    * Inicia sesión validando contra el Backend Spring Boot o contra el respaldo local si está desconectado.
@@ -257,8 +263,8 @@ export const AppProvider = ({ children }) => {
 
     try {
       const [resPostulantes, resSolicitudes] = await Promise.all([
-        fetch(`${API_BASE}/api/postulantes`),
-        fetch(`${API_BASE}/api/solicitudes`),
+        fetch(`${API_BASE}/api/postulantes`, { headers: authHeaders() }),
+        fetch(`${API_BASE}/api/solicitudes`, { headers: authHeaders() }),
       ]);
 
       if (!resPostulantes.ok || !resSolicitudes.ok) {
@@ -341,7 +347,7 @@ export const AppProvider = ({ children }) => {
       try {
         const res = await fetch(`${API_BASE}/api/postulantes/${postulanteId}/analizar-ia`, {
           method: 'POST',
-          headers: keyActiva ? { 'X-Gemini-Api-Key': keyActiva } : {},
+          headers: authHeaders(keyActiva ? { 'X-Gemini-Api-Key': keyActiva } : {}),
         });
         if (res.ok) {
           const actualizado = await res.json();
@@ -446,10 +452,10 @@ export const AppProvider = ({ children }) => {
     try {
       const respuesta = await fetch(`${API_BASE}/api/solicitudes/${solicitudId}`, {
         method: 'PUT',
-        headers: {
+        headers: authHeaders({
           'Content-Type': 'application/json',
           ...(resendApiKey ? { 'X-Resend-Api-Key': resendApiKey } : {}),
-        },
+        }),
         body: JSON.stringify(datosEvaluacion),
       });
 
@@ -688,10 +694,10 @@ export const AppProvider = ({ children }) => {
     try {
       const respuesta = await fetch(`${API_BASE}/api/solicitudes/${solicitudId}/agendar`, {
         method: 'POST',
-        headers: {
+        headers: authHeaders({
           'Content-Type': 'application/json',
           ...(keyActiva ? { 'X-Resend-Api-Key': keyActiva } : {}),
-        },
+        }),
         body: JSON.stringify(datosCita),
       });
 

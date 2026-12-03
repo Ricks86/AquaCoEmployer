@@ -4,11 +4,16 @@ import com.example.demo.Model.Cargo;
 import com.example.demo.Model.Entrevista;
 import com.example.demo.Model.Postulante;
 import com.example.demo.Model.RespuestaEntrevista;
+import com.example.demo.dto.AnalisisAudioResponseDTO;
 import com.example.demo.dto.CrearRespuestaRequest;
 import com.example.demo.dto.EntrevistaDetalleDTO;
 import com.example.demo.dto.RespuestaEntrevistaDTO;
 import com.example.demo.repositories.EntrevistaRepository;
 import com.example.demo.repositories.RespuestaEntrevistaRepository;
+import com.example.demo.service.GeminiEntrevistaService;
+import org.springframework.mock.web.MockMultipartFile;
+
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -35,6 +40,9 @@ class EntrevistaControllerTest {
 
     @Mock
     private RespuestaEntrevistaRepository respuestaEntrevistaRepository;
+
+    @Mock
+    private GeminiEntrevistaService geminiEntrevistaService;
 
     @InjectMocks
     private EntrevistaController entrevistaController;
@@ -134,5 +142,27 @@ class EntrevistaControllerTest {
         assertEquals("SOL-100", response.getBody().getIdFormateado());
         assertEquals("Camila Morales", response.getBody().getPostulanteNombre());
         assertEquals("Desarrollador Full Stack", response.getBody().getCargo());
+    }
+
+    @Test
+    @DisplayName("POST /analizar-audio y PUT /{id}/transcripcion")
+    void testAnalizarAudioYTranscripcion() {
+        MockMultipartFile audio = new MockMultipartFile("audio", "a.webm", "audio/webm", "bytes".getBytes());
+        AnalisisAudioResponseDTO mockDto = AnalisisAudioResponseDTO.builder()
+                .transcripcionDiarizada("[Candidato]: Hola")
+                .puntajeSugerido(0.9)
+                .build();
+        when(geminiEntrevistaService.analizarAudioPregunta(any(), any(), any(), any(), any())).thenReturn(mockDto);
+
+        ResponseEntity<AnalisisAudioResponseDTO> audioRes = entrevistaController.analizarAudio(
+                audio, "Pregunta", "Esperada", null, "AIza123");
+        assertEquals(0.9, audioRes.getBody().getPuntajeSugerido());
+
+        when(entrevistaRepository.findById(100L)).thenReturn(Optional.of(entrevista));
+        when(entrevistaRepository.save(any(Entrevista.class))).thenReturn(entrevista);
+
+        ResponseEntity<EntrevistaDetalleDTO> trRes = entrevistaController.actualizarTranscripcionCompleta(
+                "SOL-100", Map.of("transcripcionCompleta", "Transcripción final"));
+        assertEquals("Transcripción final", trRes.getBody().getTranscripcionCompleta());
     }
 }

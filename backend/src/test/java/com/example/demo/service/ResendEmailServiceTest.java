@@ -6,8 +6,15 @@ import com.example.demo.Model.Postulante;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
 
 class ResendEmailServiceTest {
 
@@ -78,5 +85,45 @@ class ResendEmailServiceTest {
         ResendEmailService.ResultadoEnvioCita resRechazado = service.notificarDictamenFinal(entrevista, "");
         assertFalse(resRechazado.correoEnviado());
         assertTrue(resRechazado.mensaje().contains("RESEND_API_KEY"));
+    }
+
+    @Test
+    @DisplayName("agendarYNotificarPorResend y notificarDictamenFinal con HttpClient mockeado (200 y 422)")
+    @SuppressWarnings("unchecked")
+    void testEnvioRealMockeado() throws Exception {
+        HttpClient mockClient = mock(HttpClient.class);
+        HttpResponse<String> okResp = mock(HttpResponse.class);
+        when(okResp.statusCode()).thenReturn(200);
+        when(okResp.body()).thenReturn("{\"id\":\"email_123\"}");
+        when(mockClient.send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class))).thenReturn(okResp);
+
+        ReflectionTestUtils.setField(service, "httpClient", mockClient);
+        ReflectionTestUtils.setField(service, "fromEmail", "AquaChile <onboarding@resend.dev>");
+
+        entrevista.setFechaHoraCita("2026-12-15T10:30");
+        entrevista.setDuracionMinutos(45);
+        entrevista.setModalidadCita("Online (Google Meet)");
+        entrevista.setEnlaceMeetUbicacion("https://meet.google.com/abc-defg-hij");
+
+        ResendEmailService.ResultadoEnvioCita resCita = service.agendarYNotificarPorResend(
+                entrevista, "Traer CI <script>alert(1)</script>", null, "re_test_123");
+        assertTrue(resCita.correoEnviado());
+        assertTrue(resCita.googleCalendarUrl().contains("calendar.google.com"));
+
+        entrevista.setEstado("Aprobado");
+        ResendEmailService.ResultadoEnvioCita resAprob = service.notificarDictamenFinal(entrevista, "re_test_123");
+        assertTrue(resAprob.correoEnviado());
+
+        ResendEmailService.ResultadoEnvioCita resPost = service.notificarPostulacionRecibida(postulante, "re_test_123");
+        assertTrue(resPost.correoEnviado());
+
+        HttpResponse<String> errResp = mock(HttpResponse.class);
+        when(errResp.statusCode()).thenReturn(422);
+        when(errResp.body()).thenReturn("{\"message\":\"invalid\"}");
+        when(mockClient.send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class))).thenReturn(errResp);
+
+        ResendEmailService.ResultadoEnvioCita resErr = service.notificarDictamenFinal(entrevista, "re_test_123");
+        assertFalse(resErr.correoEnviado());
+        assertTrue(resErr.mensaje().contains("HTTP 422"));
     }
 }

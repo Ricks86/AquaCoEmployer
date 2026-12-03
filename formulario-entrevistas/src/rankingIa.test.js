@@ -63,4 +63,45 @@ describe('rankingIa - Evaluación y Ranking Estricto de CVs con IA (1 a 100)', (
     expect(resultado.puntajeIa).toBe(0);
     expect(resultado.resumenIa).toContain('corrupto');
   });
+
+  test('evaluarPostulanteConGemini evalúa PDF válido con Gemini API mockeada y maneja errores', async () => {
+    const pdfStr = '%PDF-1.4\n' + ' '.repeat(60) + '(Ingeniero Full Stack React Java)\nTj\n%%EOF';
+    const pdfBytes = new Uint8Array(Array.from(pdfStr, (c) => c.charCodeAt(0)));
+
+    await expect(
+      evaluarPostulanteConGemini({ nombre: 'Camila', cv: 'cv.pdf', cargo: 'Dev' }, '', pdfBytes)
+    ).rejects.toThrow('API Key');
+
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = async () => ({
+      ok: true,
+      json: async () => ({
+        candidates: [{ content: { parts: [{ text: '{"puntaje": 92, "resumen": "Excelente perfil"}' }] } }],
+      }),
+    });
+
+    const ok = await evaluarPostulanteConGemini(
+      { nombre: 'Camila', cv: 'cv.pdf', cargo: 'Dev', familia: 'TI' },
+      'AIzaFakeKey',
+      pdfBytes
+    );
+    expect(ok.puntajeIa).toBe(92);
+    expect(ok.resumenIa).toContain('Excelente perfil');
+
+    globalThis.fetch = async () => ({ ok: false, status: 500, text: async () => 'Error' });
+    await expect(
+      evaluarPostulanteConGemini({ nombre: 'Camila', cv: 'cv.pdf', cargo: 'Dev' }, 'AIzaFakeKey', pdfBytes)
+    ).rejects.toThrow();
+
+    // Validar formatos DOCX y DOC
+    const docx = new Uint8Array(80);
+    docx[0] = 0x50; docx[1] = 0x4b; docx[2] = 0x03; docx[3] = 0x04;
+    expect(validarIntegridadBytesCv(docx, 'cv.docx').valido).toBe(true);
+    const doc = new Uint8Array(80);
+    doc[0] = 0xd0; doc[1] = 0xcf; doc[2] = 0x11; doc[3] = 0xe0;
+    expect(validarIntegridadBytesCv(doc, 'cv.doc').valido).toBe(true);
+    expect(validarIntegridadBytesCv(doc, 'cv.txt').valido).toBe(false);
+
+    globalThis.fetch = origFetch;
+  });
 });
