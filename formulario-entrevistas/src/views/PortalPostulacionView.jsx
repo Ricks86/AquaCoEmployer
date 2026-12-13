@@ -1,6 +1,19 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Waves, UploadCloud, Send } from 'lucide-react';
+import {
+  ArrowLeft,
+  Waves,
+  UploadCloud,
+  Send,
+  Search,
+  MapPin,
+  Briefcase,
+  Calendar,
+  Users,
+  CheckCircle2,
+  X,
+  Eye,
+} from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { enviarCorreo } from '../services/resendService';
 import { plantillaPostulacionRecibida } from '../templates/emailTemplates';
@@ -8,11 +21,10 @@ import { plantillaPostulacionRecibida } from '../templates/emailTemplates';
 /**
  * VISTA: PortalPostulacionView.jsx
  * 
- * Vista pública donde los candidatos postulan a empleos en AquaChile:
- * 1. Formulario controlado con inputs de texto, selector de área y subida de archivos (CV).
- * 2. Uso de useRef para activar el <input type="file"> oculto con un diseño visual personalizado.
- * 3. Uso de FormData para enviar datos y archivos binarios al backend mediante POST.
- * 4. Redirección automática a /postulantes con useNavigate() al completar la postulación.
+ * Vista pública donde los candidatos exploran ofertas laborales publicadas y postulan:
+ * 1. Buscador y filtros de ofertas publicadas (área, modalidad, texto libre).
+ * 2. Modal de detalle completo de oferta (requisitos, funciones, beneficios, vacantes, fechas).
+ * 3. Formulario controlado con vinculación automática a la oferta seleccionada (`ofertaId`).
  */
 const FAMILIAS = [
   'Tecnología/TI',
@@ -23,8 +35,32 @@ const FAMILIAS = [
 ];
 
 const PortalPostulacionView = () => {
-  const { handlePortalPostulacion, backendStatus } = useApp();
+  const { handlePortalPostulacion, backendStatus, ofertas = [] } = useApp();
   const navigate = useNavigate();
+
+  // Filtros de ofertas públicas
+  const [busquedaOferta, setBusquedaOferta] = useState('');
+  const [filtroFamiliaOferta, setFiltroFamiliaOferta] = useState('');
+  const [filtroModalidadOferta, setFiltroModalidadOferta] = useState('');
+  const [ofertaDetalle, setOfertaDetalle] = useState(null);
+  const [ofertaSeleccionada, setOfertaSeleccionada] = useState(null);
+
+  const ofertasPublicadas = useMemo(() => {
+    const q = busquedaOferta.trim().toLowerCase();
+    return (ofertas || []).filter((o) => {
+      const esPublicada = !o.estado || o.estado.toUpperCase() === 'PUBLICADA';
+      if (!esPublicada) return false;
+      const matchTexto =
+        !q ||
+        (o.titulo || '').toLowerCase().includes(q) ||
+        (o.ubicacion || '').toLowerCase().includes(q) ||
+        (o.descripcion || '').toLowerCase().includes(q) ||
+        (o.requisitos || '').toLowerCase().includes(q);
+      const matchFam = !filtroFamiliaOferta || o.familia === filtroFamiliaOferta;
+      const matchMod = !filtroModalidadOferta || o.modalidad === filtroModalidadOferta;
+      return matchTexto && matchFam && matchMod;
+    });
+  }, [ofertas, busquedaOferta, filtroFamiliaOferta, filtroModalidadOferta]);
 
   // Estados locales para cada campo del formulario
   const [nombre, setNombre] = useState('');
@@ -39,6 +75,15 @@ const PortalPostulacionView = () => {
 
   // Referencia para simular el click en el input file oculto
   const fileInputRef = useRef(null);
+  const formRef = useRef(null);
+
+  const seleccionarOfertaParaPostular = (oferta) => {
+    setOfertaSeleccionada(oferta);
+    setCargo(oferta.titulo || '');
+    setFamilia(oferta.familia || '');
+    setOfertaDetalle(null);
+    formRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  };
 
   // Manejo de la selección de archivo de CV
   const handleFileChange = (e) => {
@@ -66,6 +111,7 @@ const PortalPostulacionView = () => {
       familia,
       observaciones,
       file,
+      ofertaId: ofertaSeleccionada?.id ?? null,
     });
 
     setIsSubmitting(false);
@@ -126,14 +172,245 @@ const PortalPostulacionView = () => {
         </p>
       </div>
 
-      {/* 3. FORMULARIO DE POSTULACIÓN */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-xs">
-        <form onSubmit={handleSubmit} className="space-y-5 text-xs">
-          <div className="border-b border-slate-100 pb-3">
-            <h3 className="font-bold text-sm text-slate-900">Datos Personales y de Contacto</h3>
-            <p className="text-slate-500 text-[11px] mt-0.5">
-              Ingresa tus datos fidedignos para contactarte ante entrevistas.
+      {/* 2.5. CATÁLOGO DE OFERTAS LABORALES VIGENTES */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
+              <Briefcase className="w-4 h-4 text-teal-600" />
+              Ofertas Laborales Vigentes ({ofertasPublicadas.length})
+            </h3>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Explora nuestras vacantes activas, revisa sus requisitos y postula directamente.
             </p>
+          </div>
+          {ofertaSeleccionada && (
+            <button
+              type="button"
+              onClick={() => setOfertaSeleccionada(null)}
+              className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-teal-700 bg-teal-50 border border-teal-200 px-3 py-1 rounded-full hover:bg-teal-100 cursor-pointer"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              Postulando a: {ofertaSeleccionada.titulo}
+              <X className="w-3 h-3 ml-1" />
+            </button>
+          )}
+        </div>
+
+        {/* Buscador y filtros */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={busquedaOferta}
+              onChange={(e) => setBusquedaOferta(e.target.value)}
+              placeholder="Buscar cargo, ciudad o requisito..."
+              aria-label="Buscar ofertas laborales"
+              className="w-full pl-8 pr-3 py-2 border border-slate-300 rounded-md text-xs text-slate-800 focus:outline-none focus:border-teal-500"
+            />
+          </div>
+          <select
+            value={filtroFamiliaOferta}
+            onChange={(e) => setFiltroFamiliaOferta(e.target.value)}
+            aria-label="Filtrar ofertas por área"
+            className="py-2 px-3 border border-slate-300 rounded-md text-xs text-slate-700 bg-white focus:outline-none focus:border-teal-500"
+          >
+            <option value="">Todas las áreas</option>
+            {FAMILIAS.map((f) => (
+              <option key={f} value={f}>
+                {f}
+              </option>
+            ))}
+          </select>
+          <select
+            value={filtroModalidadOferta}
+            onChange={(e) => setFiltroModalidadOferta(e.target.value)}
+            aria-label="Filtrar ofertas por modalidad"
+            className="py-2 px-3 border border-slate-300 rounded-md text-xs text-slate-700 bg-white focus:outline-none focus:border-teal-500"
+          >
+            <option value="">Todas las modalidades</option>
+            <option value="Presencial">Presencial</option>
+            <option value="Híbrido">Híbrido</option>
+            <option value="Remoto">Remoto</option>
+          </select>
+        </div>
+
+        {/* Listado de tarjetas de ofertas */}
+        {ofertasPublicadas.length === 0 ? (
+          <div className="text-center py-6 text-xs text-slate-500 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+            No se encontraron ofertas publicadas con los filtros seleccionados. Puedes enviar una postulación espontánea en el formulario inferior.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {ofertasPublicadas.map((oferta) => {
+              const seleccionada = ofertaSeleccionada?.id === oferta.id;
+              return (
+                <div
+                  key={oferta.id}
+                  className={`border rounded-xl p-4 flex flex-col justify-between gap-3 transition-all ${
+                    seleccionada
+                      ? 'border-teal-500 bg-teal-50/40 ring-1 ring-teal-500'
+                      : 'border-slate-200 bg-white hover:border-teal-300'
+                  }`}
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <h4 className="font-bold text-sm text-slate-900">{oferta.titulo}</h4>
+                      <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
+                        {oferta.modalidad || 'Presencial'}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
+                      <span className="inline-flex items-center gap-1">
+                        <Briefcase className="w-3 h-3 text-slate-400" />
+                        {oferta.familia}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <MapPin className="w-3 h-3 text-slate-400" />
+                        {oferta.ubicacion || 'Puerto Montt'}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Users className="w-3 h-3 text-slate-400" />
+                        {oferta.vacantes || 1} vacante(s)
+                      </span>
+                      {oferta.fechaCierre && (
+                        <span className="inline-flex items-center gap-1">
+                          <Calendar className="w-3 h-3 text-slate-400" />
+                          Cierra: {oferta.fechaCierre}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-slate-600 line-clamp-2">{oferta.descripcion}</p>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                    <span className="text-[11px] font-semibold text-slate-700">
+                      {oferta.rangoSalarial || 'Renta acorde al mercado'}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setOfertaDetalle(oferta)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-md cursor-pointer"
+                      >
+                        <Eye className="w-3 h-3" />
+                        Ver detalle
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => seleccionarOfertaParaPostular(oferta)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 text-[11px] font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-md cursor-pointer"
+                      >
+                        Postular a esta Oferta
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Modal de detalle de oferta */}
+      {ofertaDetalle && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Detalle de oferta ${ofertaDetalle.titulo}`}
+        >
+          <div className="bg-white rounded-2xl max-w-xl w-full max-h-[85vh] overflow-y-auto p-6 shadow-xl space-y-4 text-xs">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-teal-700 bg-teal-50 px-2 py-0.5 rounded-full">
+                  {ofertaDetalle.familia} • {ofertaDetalle.modalidad || 'Presencial'}
+                </span>
+                <h3 className="text-lg font-extrabold text-slate-900 mt-1.5">
+                  {ofertaDetalle.titulo}
+                </h3>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  {ofertaDetalle.ubicacion} • {ofertaDetalle.vacantes || 1} vacante(s) • Publicada:{' '}
+                  {ofertaDetalle.fechaPublicacion || 'Vigente'} • Cierre:{' '}
+                  {ofertaDetalle.fechaCierre || 'Abierta'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOfertaDetalle(null)}
+                aria-label="Cerrar detalle de oferta"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-slate-700 leading-relaxed">
+              <div>
+                <h4 className="font-bold text-slate-900 mb-1">Descripción del Cargo</h4>
+                <p>{ofertaDetalle.descripcion}</p>
+              </div>
+              {ofertaDetalle.funciones && (
+                <div>
+                  <h4 className="font-bold text-slate-900 mb-1">Principales Funciones</h4>
+                  <p className="whitespace-pre-line">{ofertaDetalle.funciones}</p>
+                </div>
+              )}
+              {ofertaDetalle.requisitos && (
+                <div>
+                  <h4 className="font-bold text-slate-900 mb-1">Requisitos</h4>
+                  <p className="whitespace-pre-line">{ofertaDetalle.requisitos}</p>
+                </div>
+              )}
+              {ofertaDetalle.beneficios && (
+                <div>
+                  <h4 className="font-bold text-slate-900 mb-1">Beneficios AquaChile</h4>
+                  <p className="whitespace-pre-line">{ofertaDetalle.beneficios}</p>
+                </div>
+              )}
+              {ofertaDetalle.rangoSalarial && (
+                <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 font-semibold text-slate-800">
+                  Renta referencial: {ofertaDetalle.rangoSalarial}
+                </div>
+              )}
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setOfertaDetalle(null)}
+                className="px-4 py-2 border border-slate-200 rounded-md font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Cerrar
+              </button>
+              <button
+                type="button"
+                onClick={() => seleccionarOfertaParaPostular(ofertaDetalle)}
+                className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white font-semibold rounded-md cursor-pointer"
+              >
+                Postular a esta Oferta
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 3. FORMULARIO DE POSTULACIÓN */}
+      <div ref={formRef} className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-xs">
+        <form onSubmit={handleSubmit} className="space-y-5 text-xs">
+          <div className="border-b border-slate-100 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 className="font-bold text-sm text-slate-900">Datos Personales y de Contacto</h3>
+              <p className="text-slate-500 text-[11px] mt-0.5">
+                Ingresa tus datos fidedignos para contactarte ante entrevistas.
+              </p>
+            </div>
+            {ofertaSeleccionada && (
+              <span className="text-[11px] font-semibold bg-teal-50 text-teal-800 border border-teal-200 px-3 py-1 rounded-md">
+                Oferta vinculada: {ofertaSeleccionada.titulo}
+              </span>
+            )}
           </div>
 
           {/* Nombre Completo */}

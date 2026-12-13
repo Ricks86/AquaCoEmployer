@@ -49,7 +49,9 @@ const AgendaCitasView = () => {
     setResendApiKey,
     handleAgendarCita,
     setSelectedSolicitudId,
+    usuarioActual,
   } = useApp();
+  const esJefatura = usuarioActual?.rol === 'JEFATURA';
 
   const [searchParams] = useSearchParams();
   const idSolicitudUrl = searchParams.get('solicitudId') || (solicitudes[0]?.id ?? '');
@@ -399,7 +401,7 @@ const AgendaCitasView = () => {
 
             <button
               type="submit"
-              disabled={isSubmitting || !solicitudActiva}
+              disabled={isSubmitting || !solicitudActiva || esJefatura}
               className="w-full inline-flex items-center justify-center gap-2 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs py-2.5 px-4 rounded-md transition-colors shadow-xs cursor-pointer disabled:opacity-50"
             >
               {isSubmitting ? (
@@ -410,9 +412,16 @@ const AgendaCitasView = () => {
               <span>
                 {isSubmitting
                   ? 'Agendando y enviando correo...'
-                  : 'Agendar en Google Calendar y Enviar Correo (Resend)'}
+                  : solicitudActiva?.fechaHoraCita
+                    ? 'Reprogramar Cita y Reenviar Correo (Resend)'
+                    : 'Agendar en Google Calendar y Enviar Correo (Resend)'}
               </span>
             </button>
+            {solicitudActiva?.googleEventId && (
+              <p className="text-[10px] text-slate-500 text-center">
+                ID Evento Calendar: <span className="font-mono font-semibold">{solicitudActiva.googleEventId}</span>
+              </p>
+            )}
           </form>
         </div>
 

@@ -2,6 +2,7 @@ import React from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard,
+  Briefcase,
   Users,
   FileText,
   FilePlus,
@@ -24,7 +25,9 @@ import { useApp } from '../context/AppContext';
  * textuales para una apariencia ejecutiva y minimalista.
  */
 const Sidebar = () => {
-  const { selectedSolicitudId, solicitudes } = useApp();
+  const { selectedSolicitudId, solicitudes, usuarioActual } = useApp();
+  const rol = (usuarioActual?.rol || 'EVALUADOR').toUpperCase();
+  const esEvaluador = rol === 'EVALUADOR';
 
   // Ruta dinámica para Detalle Evaluación si hay una solicitud seleccionada
   const rutaEvaluacion = selectedSolicitudId
@@ -36,20 +39,21 @@ const Sidebar = () => {
   // GRUPO 1: Vistas principales de candidatos
   const grupo1 = [
     { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+    ...(!esEvaluador ? [{ to: '/ofertas', label: 'Ofertas Laborales', icon: Briefcase }] : []),
     { to: '/postulantes', label: 'Postulantes Recibidos', icon: Users },
   ];
 
   // GRUPO 2: Solicitudes y evaluaciones psicolaborales
   const grupo2 = [
     { to: '/solicitudes', label: 'Listado Solicitudes', icon: FileText, end: true },
-    { to: '/nueva-solicitud', label: '+ Nueva Solicitud', icon: FilePlus },
-    { to: '/agenda', label: 'Agenda Google Calendar', icon: Calendar },
-    { to: rutaEvaluacion, label: 'Detalle Evaluación', icon: FileCheck },
+    ...(esEvaluador ? [{ to: '/nueva-solicitud', label: '+ Nueva Solicitud', icon: FilePlus }] : []),
+    ...(esEvaluador ? [{ to: '/agenda', label: 'Agenda Google Calendar', icon: Calendar }] : []),
+    ...(rol !== 'ANALISTA' ? [{ to: rutaEvaluacion, label: 'Detalle Evaluación', icon: FileCheck }] : []),
   ];
 
   // GRUPO 3: Módulo de Entrevistas en Vivo y Resultados (Sprint 3)
   const grupo3 = [
-    { to: '/guia-entrevista', label: 'Guía de Entrevista', icon: Mic },
+    ...(esEvaluador ? [{ to: '/guia-entrevista', label: 'Guía de Entrevista', icon: Mic }] : []),
     { to: '/entrevistados', label: 'Postulantes Entrevistados', icon: UserCheck },
     { to: '/detalle-entrevista', label: 'Detalle Entrevista', icon: FileBarChart },
   ];

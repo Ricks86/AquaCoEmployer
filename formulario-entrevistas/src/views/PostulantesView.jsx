@@ -13,8 +13,10 @@ import {
   Loader2,
   ExternalLink,
   FolderOpen,
+  FolderLock,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import CarpetaPrivadaModal from '../components/CarpetaPrivadaModal';
 import {
   normalizarPuntajeIa,
   obtenerCategoriaPuntajeIa,
@@ -45,6 +47,7 @@ const PostulantesView = () => {
     setGeminiApiKey,
     handleAnalizarPostulanteIa,
     handleAnalizarTodosIa,
+    usuarioActual,
   } = useApp();
 
   // Estados locales para filtros y ordenamiento IA
@@ -58,6 +61,7 @@ const PostulantesView = () => {
   const [analizandoTodos, setAnalizandoTodos] = useState(false);
   const [progresoAnalisis, setProgresoAnalisis] = useState(null);
   const [errorIa, setErrorIa] = useState('');
+  const [carpetaPostulante, setCarpetaPostulante] = useState(null);
 
   // 1. Filtrado por texto y familia
   const filtrados = postulantes.filter((p) => {
@@ -143,6 +147,7 @@ const PostulantesView = () => {
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
+            data-tour="post-gemini-key"
             onClick={() => setMostrarConfigKey((prev) => !prev)}
             className="inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-semibold text-xs px-3 py-2 rounded-md transition-colors cursor-pointer"
           >
@@ -152,6 +157,7 @@ const PostulantesView = () => {
 
           <button
             type="button"
+            data-tour="post-reevaluar"
             disabled={analizandoTodos}
             onClick={ejecutarAnalisisMasivo}
             className="inline-flex items-center gap-1.5 bg-violet-600 hover:bg-violet-700 text-white font-semibold text-xs px-3.5 py-2 rounded-md transition-colors shadow-xs cursor-pointer disabled:opacity-50"
@@ -442,6 +448,15 @@ const PostulantesView = () => {
                           {p.sharePointCvUrl && <ExternalLink className="w-3 h-3 text-teal-600" />}
                         </button>
 
+                        <button
+                          type="button"
+                          onClick={() => setCarpetaPostulante(p)}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-semibold cursor-pointer"
+                        >
+                          <FolderLock className="w-3 h-3 text-teal-700" />
+                          <span>{p.codigoCarpeta || `CARP-2026-${String(p.id || '0').padStart(4, '0')}`}</span>
+                        </button>
+
                         {p.sharePointFolderUrl && (
                           <a
                             href={p.sharePointFolderUrl}
@@ -473,15 +488,19 @@ const PostulantesView = () => {
                       </div>
                     </td>
 
-                    {/* Iniciar Solicitud */}
+                    {/* Iniciar Solicitud (solo Evaluador) */}
                     <td className="py-3.5 px-4 text-right">
-                      <Link
-                        to={`/solicitudes/nueva?postulanteId=${p.id}`}
-                        className="inline-flex items-center gap-1.5 bg-teal-600 hover:bg-teal-700 text-white font-medium text-[11px] px-3 py-1.5 rounded-md transition-colors cursor-pointer shadow-xs"
-                      >
-                        <FilePlus className="w-3.5 h-3.5" />
-                        <span>Iniciar Solicitud</span>
-                      </Link>
+                      {(usuarioActual?.rol || 'EVALUADOR').toUpperCase() === 'EVALUADOR' ? (
+                        <Link
+                          to={`/solicitudes/nueva?postulanteId=${p.id}`}
+                          className="inline-flex items-center gap-1.5 bg-teal-600 hover:bg-teal-700 text-white font-medium text-[11px] px-3 py-1.5 rounded-md transition-colors cursor-pointer shadow-xs"
+                        >
+                          <FilePlus className="w-3.5 h-3.5" />
+                          <span>Iniciar Solicitud</span>
+                        </Link>
+                      ) : (
+                        <span className="text-[10px] text-slate-400 font-medium">Solo consulta</span>
+                      )}
                     </td>
                   </tr>
                 );
@@ -498,6 +517,11 @@ const PostulantesView = () => {
           </table>
         </div>
       </div>
+
+      <CarpetaPrivadaModal
+        postulante={carpetaPostulante}
+        onClose={() => setCarpetaPostulante(null)}
+      />
     </div>
   );
 };

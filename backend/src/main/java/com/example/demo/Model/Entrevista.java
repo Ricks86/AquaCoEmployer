@@ -34,6 +34,9 @@ public class Entrevista {
     @Column(length = 1200)
     private String googleCalendarUrl;
 
+    @Column(length = 120)
+    private String googleEventId;
+
     private Boolean correoNotificado;
 
     @ManyToOne

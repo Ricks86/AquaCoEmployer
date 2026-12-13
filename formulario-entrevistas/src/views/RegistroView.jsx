@@ -27,6 +27,7 @@ const RegistroView = () => {
   const [nombre, setNombre] = useState('');
   const [email, setEmail] = useState('');
   const [cargo, setCargo] = useState(ROLES_RRHH[0]);
+  const [rol, setRol] = useState('EVALUADOR');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -59,6 +60,7 @@ const RegistroView = () => {
       nombre: nombreLimpio,
       email: emailLimpio,
       cargo,
+      rol,
       password,
     });
     setIsSubmitting(false);
@@ -169,7 +171,7 @@ const RegistroView = () => {
                     htmlFor="registro-cargo"
                     className="block text-xs font-bold text-slate-700 mb-1"
                   >
-                    Rol / Cargo en RRHH *
+                    Cargo en RRHH *
                   </label>
                   <div className="relative">
                     <Briefcase className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
@@ -179,14 +181,33 @@ const RegistroView = () => {
                       onChange={(e) => setCargo(e.target.value)}
                       className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-md text-xs text-slate-800 focus:outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500 bg-white"
                     >
-                      {ROLES_RRHH.map((rol) => (
-                        <option key={rol} value={rol}>
-                          {rol}
+                      {ROLES_RRHH.map((r) => (
+                        <option key={r} value={r}>
+                          {r}
                         </option>
                       ))}
                     </select>
                   </div>
                 </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="registro-rol"
+                  className="block text-xs font-bold text-slate-700 mb-1"
+                >
+                  Rol de Acceso (Permisos) *
+                </label>
+                <select
+                  id="registro-rol"
+                  value={rol}
+                  onChange={(e) => setRol(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-md text-xs text-slate-800 focus:outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500 bg-white"
+                >
+                  <option value="ANALISTA">Analista de Selección</option>
+                  <option value="EVALUADOR">Evaluador Psicolaboral</option>
+                  <option value="JEFATURA">Jefatura (Solo Lectura)</option>
+                </select>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

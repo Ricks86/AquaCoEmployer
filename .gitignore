@@ -38,4 +38,5 @@ sobrante/
 # Especificaciones privadas / Documentación local para IA (oculta para Git)
 .resend_specs/
 .email_specs/
+.guia-defensa/
 

@@ -14,5 +14,6 @@ public class UsuarioDTO {
     private String nombre;
     private String email;
     private String cargo;
+    private String rol;
     private String token;
 }

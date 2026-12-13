@@ -5,6 +5,7 @@ import { generarGoogleCalendarUrl, formatearFechaHoraCita } from '../agendaCitas
 import { enviarCorreo } from '../services/resendService';
 import { plantillaCitacionEntrevista } from '../templates/emailTemplates';
 import {
+  SEED_OFERTAS_FALLBACK,
   DEFAULT_USUARIOS_LOCALES,
   SEED_POSTULANTES_FALLBACK,
   SEED_SOLICITUDES_FALLBACK,
@@ -82,6 +83,7 @@ export const AppProvider = ({ children }) => {
   const [resendApiKey, setResendApiKeyState] = useState(obtenerResendKeyGuardada);
 
   // --- ESTADOS GLOBALES ---
+  const [ofertas, setOfertas] = useState(SEED_OFERTAS_FALLBACK);
   const [postulantes, setPostulantes] = useState(SEED_POSTULANTES_FALLBACK);
   const [cvBytesPorPostulante, setCvBytesPorPostulante] = useState({});
   const [solicitudes, setSolicitudes] = useState(SEED_SOLICITUDES_FALLBACK);
@@ -123,6 +125,7 @@ export const AppProvider = ({ children }) => {
       nombre: usuario.nombre,
       email: normalizarEmail(usuario.email),
       cargo: usuario.cargo || 'Recursos Humanos',
+      rol: (usuario.rol || 'EVALUADOR').toUpperCase(),
       ...(usuario.token ? { token: usuario.token } : {}),
     };
     setUsuarioActual(datosPublicos);
@@ -154,6 +157,7 @@ export const AppProvider = ({ children }) => {
       if (respuesta.ok) {
         const usuario = await respuesta.json();
         const sesion = guardarSesionUsuario(usuario);
+        fetchBackendData();
         return { ok: true, usuario: sesion };
       }
 
@@ -183,10 +187,11 @@ export const AppProvider = ({ children }) => {
   /**
    * Registra un nuevo profesional de RRHH en el Backend Spring Boot y en el respaldo local.
    */
-  const handleRegistro = async ({ nombre, email, cargo, password }) => {
+  const handleRegistro = async ({ nombre, email, cargo, rol = 'EVALUADOR', password }) => {
     const emailLimpio = normalizarEmail(email);
     const nombreLimpio = (nombre || '').trim();
     const cargoLimpio = (cargo || 'Psicólogo/a Laboral').trim();
+    const rolLimpio = (rol || 'EVALUADOR').trim().toUpperCase();
 
     try {
       const respuesta = await fetch(`${API_BASE}/api/auth/registro`, {
@@ -196,6 +201,7 @@ export const AppProvider = ({ children }) => {
           nombre: nombreLimpio,
           email: emailLimpio,
           cargo: cargoLimpio,
+          rol: rolLimpio,
           password,
         }),
       });
@@ -229,11 +235,19 @@ export const AppProvider = ({ children }) => {
         };
       }
 
+      if (!emailLimpio.endsWith('@aquachile.cl') && !emailLimpio.endsWith('@aquachile.com') && !emailLimpio.endsWith('@ejemplo.com')) {
+        return {
+          ok: false,
+          message: 'Solo se permiten correos corporativos @aquachile.cl (o cuentas de prueba autorizadas).',
+        };
+      }
+
       const nuevoUsuarioLocal = {
         id: Date.now(),
         nombre: nombreLimpio,
         email: emailLimpio,
         cargo: cargoLimpio,
+        rol: rolLimpio,
         password,
       };
 
@@ -262,10 +276,27 @@ export const AppProvider = ({ children }) => {
     setBackendStatus((prev) => ({ ...prev, checking: true, message: 'Conectando...' }));
 
     try {
-      const [resPostulantes, resSolicitudes] = await Promise.all([
+      const [resPostulantes, resSolicitudes, resOfertas] = await Promise.all([
         fetch(`${API_BASE}/api/postulantes`, { headers: authHeaders() }),
         fetch(`${API_BASE}/api/solicitudes`, { headers: authHeaders() }),
+        fetch(`${API_BASE}/api/ofertas/publicas`).catch(() => null),
       ]);
+
+      if (resOfertas && resOfertas.ok) {
+        const dataOfertas = await resOfertas.json();
+        if (Array.isArray(dataOfertas) && dataOfertas.length > 0) {
+          setOfertas(dataOfertas);
+        }
+      }
+
+      if (resPostulantes.status === 401 || resSolicitudes.status === 401) {
+        setBackendStatus({
+          connected: Boolean(resOfertas && resOfertas.ok),
+          checking: false,
+          message: 'Backend Conectado (Inicia sesión RRHH)',
+        });
+        return;
+      }
 
       if (!resPostulantes.ok || !resSolicitudes.ok) {
         throw new Error('Respuesta no satisfactoria del servidor');
@@ -493,6 +524,9 @@ export const AppProvider = ({ children }) => {
     formData.append('tel', datosCandidato.tel);
     formData.append('cargo', datosCandidato.cargo);
     formData.append('familia', datosCandidato.familia);
+    if (datosCandidato.ofertaId) {
+      formData.append('ofertaId', String(datosCandidato.ofertaId));
+    }
     formData.append('observaciones', datosCandidato.observaciones);
 
     let bytesSubidos = null;
@@ -787,7 +821,79 @@ export const AppProvider = ({ children }) => {
   };
 
   // Valores y funciones compartidos mediante el Provider
+  const fetchTodasLasOfertas = async () => {
+    try {
+      const resp = await fetch(`${API_BASE}/api/ofertas`, { headers: authHeaders() });
+      if (resp.ok) {
+        const data = await resp.json();
+        if (Array.isArray(data)) setOfertas(data);
+      }
+    } catch {
+      // mantiene ofertas locales en modo offline
+    }
+  };
+
+  const handleGuardarOferta = async (datosOferta, ofertaIdEditar = null) => {
+    try {
+      const url = ofertaIdEditar ? `${API_BASE}/api/ofertas/${ofertaIdEditar}` : `${API_BASE}/api/ofertas`;
+      const method = ofertaIdEditar ? 'PUT' : 'POST';
+      const resp = await fetch(url, {
+        method,
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(datosOferta),
+      });
+      if (resp.ok) {
+        const guardada = await resp.json();
+        setOfertas((prev) =>
+          ofertaIdEditar
+            ? prev.map((o) => (String(o.id) === String(ofertaIdEditar) ? guardada : o))
+            : [guardada, ...prev]
+        );
+        return { ok: true, oferta: guardada };
+      }
+      const err = await resp.json().catch(() => ({}));
+      return { ok: false, message: err.message || `Error HTTP ${resp.status}` };
+    } catch {
+      const local = {
+        ...datosOferta,
+        id: ofertaIdEditar || Date.now(),
+        estado: (datosOferta.estado || 'BORRADOR').toUpperCase(),
+      };
+      setOfertas((prev) =>
+        ofertaIdEditar
+          ? prev.map((o) => (String(o.id) === String(ofertaIdEditar) ? local : o))
+          : [local, ...prev]
+      );
+      return { ok: true, oferta: local };
+    }
+  };
+
+  const handleCambiarEstadoOferta = async (ofertaId, estado, motivoCierre = '') => {
+    try {
+      const resp = await fetch(`${API_BASE}/api/ofertas/${ofertaId}/estado`, {
+        method: 'PUT',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ estado, motivoCierre }),
+      });
+      if (resp.ok) {
+        const act = await resp.json();
+        setOfertas((prev) => prev.map((o) => (String(o.id) === String(ofertaId) ? act : o)));
+        return { ok: true, oferta: act };
+      }
+    } catch {
+      // fallback offline
+    }
+    setOfertas((prev) =>
+      prev.map((o) => (String(o.id) === String(ofertaId) ? { ...o, estado, motivoCierre } : o))
+    );
+    return { ok: true };
+  };
+
   const valorCompartido = {
+    ofertas,
+    fetchTodasLasOfertas,
+    handleGuardarOferta,
+    handleCambiarEstadoOferta,
     usuarioActual,
     handleLogin,
     handleRegistro,

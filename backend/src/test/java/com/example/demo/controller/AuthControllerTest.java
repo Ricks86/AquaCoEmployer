@@ -50,6 +50,12 @@ class AuthControllerTest {
         RegistroRequest invalido = new RegistroRequest();
         assertEquals(HttpStatus.BAD_REQUEST, authController.registrar(invalido).getStatusCode());
 
+        RegistroRequest dominioExterno = new RegistroRequest();
+        dominioExterno.setNombre("Externo");
+        dominioExterno.setEmail("externo@gmail.com");
+        dominioExterno.setPassword("clave123");
+        assertEquals(HttpStatus.BAD_REQUEST, authController.registrar(dominioExterno).getStatusCode());
+
         RegistroRequest req = new RegistroRequest();
         req.setNombre("Nueva Psic");
         req.setEmail("nueva@aquachile.com");

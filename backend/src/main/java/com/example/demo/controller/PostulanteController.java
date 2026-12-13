@@ -6,7 +6,9 @@ import com.example.demo.dto.DocumentoSharePointRequest;
 import com.example.demo.dto.PostulanteDTO;
 import com.example.demo.dto.PowerAutomatePostulanteRequest;
 import com.example.demo.repositories.CargoRepository;
+import com.example.demo.repositories.EntrevistaRepository;
 import com.example.demo.repositories.FamiliaRepository;
+import com.example.demo.repositories.OfertaRepository;
 import com.example.demo.repositories.PostulanteRepository;
 import com.example.demo.service.GeminiCvService;
 import com.example.demo.service.ResendEmailService;
@@ -48,6 +50,8 @@ public class PostulanteController {
     private final PostulanteRepository postulanteRepository;
     private final CargoRepository cargoRepository;
     private final FamiliaRepository familiaRepository;
+    private final OfertaRepository ofertaRepository;
+    private final EntrevistaRepository entrevistaRepository;
     private final GeminiCvService geminiCvService;
     private final ResendEmailService resendEmailService;
 
@@ -216,6 +220,7 @@ public class PostulanteController {
             @RequestParam(value = "tel", required = false) String tel,
             @RequestParam("cargo") String cargoNombre,
             @RequestParam("familia") String familiaNombre,
+            @RequestParam(value = "ofertaId", required = false) Long ofertaId,
             @RequestParam(value = "observaciones", required = false) String observaciones,
             @RequestParam(value = "cv", required = false) MultipartFile cvFile,
             @RequestHeader(value = "X-Gemini-Api-Key", required = false) String apiKeyHeader,
@@ -266,6 +271,9 @@ public class PostulanteController {
         p.setEmail(email);
         p.setTel(tel);
         p.setCargo(cargo);
+        if (ofertaId != null && ofertaRepository != null) {
+            ofertaRepository.findById(ofertaId).ifPresent(p::setOferta);
+        }
         p.setFecha(LocalDate.now().toString());
         p.setCv(cvFileName);
         if (cvBytes != null && cvBytes.length > 0) {
@@ -279,15 +287,29 @@ public class PostulanteController {
         p.setResumenIa(analisis.resumen());
 
         Postulante guardado = postulanteRepository.save(p);
+        if (guardado.getCodigoCarpeta() == null || guardado.getCodigoCarpeta().isBlank()) {
+            guardado.setCodigoCarpeta(String.format("CARP-2026-%04d", guardado.getId() != null ? guardado.getId() : 1L));
+            guardado = postulanteRepository.save(guardado);
+        }
         log.info("Postulante guardado con ID {} y Puntaje IA {} en Oracle DB", guardado.getId(), guardado.getPuntajeIa());
 
+        List<String> logsEnvio = new ArrayList<>();
         if (guardado.getEmail() != null && !guardado.getEmail().isBlank()) {
             ResendEmailService.ResultadoEnvioCita resultadoCorreo =
                     resendEmailService.notificarPostulacionRecibida(guardado, resendApiKeyHeader);
+            logsEnvio.add("Candidato: " + resultadoCorreo.mensaje());
             if (!resultadoCorreo.correoEnviado()) {
                 log.info("Confirmación por correo no enviada al postular: {}", resultadoCorreo.mensaje());
             }
+        } else {
+            logsEnvio.add("Candidato: sin correo electrónico registrado.");
         }
+
+        ResendEmailService.ResultadoEnvioCita resultadoAnalista =
+                resendEmailService.notificarNuevaPostulacionAnalista(guardado, resendApiKeyHeader);
+        logsEnvio.add("Analista: " + resultadoAnalista.mensaje());
+        guardado.setLogNotificaciones(String.join(" | ", logsEnvio));
+        guardado = postulanteRepository.save(guardado);
 
         return ResponseEntity.ok(toDTO(guardado));
     }
@@ -371,6 +393,110 @@ public class PostulanteController {
                 .body(resource);
     }
 
+    @GetMapping("/{id}/carpeta")
+    @Transactional(readOnly = true)
+    public ResponseEntity<Map<String, Object>> getCarpetaPrivada(@PathVariable Long id) {
+        Postulante p = postulanteRepository.findById(id).orElse(null);
+        if (p == null) {
+            return ResponseEntity.notFound().build();
+        }
+        String codigoCarpeta = p.getCodigoCarpeta() != null && !p.getCodigoCarpeta().isBlank()
+                ? p.getCodigoCarpeta()
+                : String.format("CARP-2026-%04d", p.getId() != null ? p.getId() : 0L);
+
+        List<Entrevista> entrevistas = entrevistaRepository != null
+                ? entrevistaRepository.findByPostulanteIdOrderByIdDesc(id)
+                : List.of();
+
+        List<Map<String, Object>> evaluaciones = entrevistas.stream().map(e -> {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("id", String.valueOf(e.getId()));
+            item.put("estado", e.getEstado() != null ? e.getEstado() : "Pendiente");
+            item.put("evaluador", e.getEvaluador() != null ? e.getEvaluador().getNombre() : "Sin asignar");
+            item.put("fechaEvaluacion", e.getFechaEvaluacion() != null ? e.getFechaEvaluacion() : "");
+            item.put("criterioCompetencias", Boolean.TRUE.equals(e.getCriterioCompetencias()));
+            item.put("criterioZulliger", Boolean.TRUE.equals(e.getCriterioZulliger()));
+            item.put("criterioReferencias", Boolean.TRUE.equals(e.getCriterioReferencias()));
+            item.put("criterioFitCultural", Boolean.TRUE.equals(e.getCriterioFitCultural()));
+            item.put("comentarios", e.getComentarios() != null ? e.getComentarios() : "");
+            item.put("puntajePromedio", e.getPuntajePromedio());
+            item.put("transcripcionCompleta", e.getTranscripcionCompleta() != null ? e.getTranscripcionCompleta() : "");
+            item.put("tieneTranscripcion", e.getTranscripcionCompleta() != null && !e.getTranscripcionCompleta().isBlank());
+            return item;
+        }).collect(Collectors.toList());
+
+        Map<String, Object> carpeta = new LinkedHashMap<>();
+        carpeta.put("codigoCarpeta", codigoCarpeta);
+        carpeta.put("postulanteId", String.valueOf(p.getId()));
+        carpeta.put("nombre", p.getNombre());
+        carpeta.put("email", p.getEmail() != null ? p.getEmail() : "");
+        carpeta.put("cargo", p.getCargo() != null ? p.getCargo().getNombre() : "");
+        carpeta.put("familia", p.getCargo() != null && p.getCargo().getFamilia() != null ? p.getCargo().getFamilia().getNombre() : "");
+        carpeta.put("ofertaTitulo", p.getOferta() != null ? p.getOferta().getTitulo() : null);
+        carpeta.put("cvNombre", p.getCv() != null ? p.getCv() : "CV.pdf");
+        carpeta.put("tieneCv", (p.getCvContenido() != null && p.getCvContenido().length > 0) || (p.getCv() != null && !p.getCv().isBlank()));
+        carpeta.put("cvUrl", "/api/postulantes/" + id + "/cv");
+        carpeta.put("informeUrl", "/api/postulantes/" + id + "/informe");
+        carpeta.put("puntajeIa", p.getPuntajeIa());
+        carpeta.put("resumenIa", p.getResumenIa());
+        carpeta.put("logNotificaciones", p.getLogNotificaciones() != null ? p.getLogNotificaciones() : "Sin registros de notificación");
+        carpeta.put("evaluaciones", evaluaciones);
+        return ResponseEntity.ok(carpeta);
+    }
+
+    @GetMapping("/{id}/informe")
+    @Transactional(readOnly = true)
+    public ResponseEntity<byte[]> downloadInformePsicolaboral(@PathVariable Long id) {
+        Postulante p = postulanteRepository.findById(id).orElse(null);
+        if (p == null) {
+            return ResponseEntity.notFound().build();
+        }
+        String codigoCarpeta = p.getCodigoCarpeta() != null && !p.getCodigoCarpeta().isBlank()
+                ? p.getCodigoCarpeta()
+                : String.format("CARP-2026-%04d", p.getId() != null ? p.getId() : 0L);
+
+        Entrevista e = entrevistaRepository != null
+                ? entrevistaRepository.findFirstByPostulanteIdOrderByIdDesc(id).orElse(null)
+                : null;
+
+        String cargo = p.getCargo() != null ? p.getCargo().getNombre() : "General";
+        String evaluador = (e != null && e.getEvaluador() != null) ? e.getEvaluador().getNombre() : "Equipo Selección";
+        String estado = (e != null && e.getEstado() != null) ? e.getEstado() : "Pendiente";
+        String comentarios = (e != null && e.getComentarios() != null && !e.getComentarios().isBlank())
+                ? e.getComentarios()
+                : "Sin observaciones clínicas registradas.";
+        String transcripcion = (e != null && e.getTranscripcionCompleta() != null && !e.getTranscripcionCompleta().isBlank())
+                ? e.getTranscripcionCompleta()
+                : "Sin transcripción registrada.";
+
+        String html = "<!DOCTYPE html><html lang='es'><head><meta charset='UTF-8'/>"
+                + "<title>Informe Psicolaboral - " + codigoCarpeta + "</title>"
+                + "<style>body{font-family:Arial,sans-serif;max-width:820px;margin:28px auto;color:#0f172a;line-height:1.5;}"
+                + ".hdr{background:#0b1329;color:#fff;padding:18px 24px;border-radius:10px;}"
+                + ".card{border:1px solid #cbd5e1;border-radius:10px;padding:16px;margin-top:16px;}"
+                + "h2{font-size:15px;margin:0 0 8px;color:#0f766e;}</style></head><body>"
+                + "<div class='hdr'><div style='font-size:12px;color:#5eead4;'>CARPETA PRIVADA " + codigoCarpeta + "</div>"
+                + "<h1 style='margin:4px 0 0;font-size:20px;'>Informe Psicolaboral AquaChile</h1></div>"
+                + "<div class='card'><h2>1. Identificación del Candidato</h2>"
+                + "<p><strong>Nombre:</strong> " + p.getNombre() + "<br/>"
+                + "<strong>Cargo:</strong> " + cargo + "<br/>"
+                + "<strong>Evaluador:</strong> " + evaluador + "<br/>"
+                + "<strong>Dictamen actual:</strong> " + estado + "</p></div>"
+                + "<div class='card'><h2>2. Análisis Curricular IA</h2>"
+                + "<p><strong>Puntaje IA:</strong> " + (p.getPuntajeIa() != null ? p.getPuntajeIa() + "/100" : "Sin evaluar") + "</p>"
+                + "<p>" + (p.getResumenIa() != null ? p.getResumenIa() : "Sin resumen IA") + "</p></div>"
+                + "<div class='card'><h2>3. Evaluación Psicolaboral</h2>"
+                + "<p>" + comentarios.replace("\n", "<br/>") + "</p></div>"
+                + "<div class='card'><h2>4. Transcripción de Entrevista</h2>"
+                + "<p style='white-space:pre-line;'>" + transcripcion + "</p></div>"
+                + "</body></html>";
+
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"Informe_" + codigoCarpeta + ".html\"")
+                .contentType(MediaType.TEXT_HTML)
+                .body(html.getBytes(StandardCharsets.UTF_8));
+    }
+
     private byte[] leerBytesCvSiExiste(Postulante p) {
         if (p.getCvContenido() != null && p.getCvContenido().length > 0) {
             return p.getCvContenido();
@@ -402,6 +528,10 @@ public class PostulanteController {
                 .familia(p.getCargo() != null && p.getCargo().getFamilia() != null ? p.getCargo().getFamilia().getNombre() : "")
                 .fecha(p.getFecha() != null ? p.getFecha() : "")
                 .cv(p.getCv() != null ? p.getCv() : "CV.pdf")
+                .codigoCarpeta(p.getCodigoCarpeta() != null ? p.getCodigoCarpeta() : String.format("CARP-2026-%04d", p.getId() != null ? p.getId() : 0L))
+                .logNotificaciones(p.getLogNotificaciones())
+                .ofertaId(p.getOferta() != null ? p.getOferta().getId() : null)
+                .ofertaTitulo(p.getOferta() != null ? p.getOferta().getTitulo() : null)
                 .observaciones(p.getObservaciones())
                 .reclutador(p.getReclutador())
                 .origenCandidato(p.getOrigenCandidato())

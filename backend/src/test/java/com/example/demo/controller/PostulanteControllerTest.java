@@ -8,7 +8,9 @@ import com.example.demo.dto.DocumentoSharePointRequest;
 import com.example.demo.dto.PostulanteDTO;
 import com.example.demo.dto.PowerAutomatePostulanteRequest;
 import com.example.demo.repositories.CargoRepository;
+import com.example.demo.repositories.EntrevistaRepository;
 import com.example.demo.repositories.FamiliaRepository;
+import com.example.demo.repositories.OfertaRepository;
 import com.example.demo.repositories.PostulanteRepository;
 import com.example.demo.service.GeminiCvService;
 import com.example.demo.service.ResendEmailService;
@@ -40,6 +42,12 @@ class PostulanteControllerTest {
 
     @Mock
     private FamiliaRepository familiaRepository;
+
+    @Mock
+    private OfertaRepository ofertaRepository;
+
+    @Mock
+    private EntrevistaRepository entrevistaRepository;
 
     @Mock
     private GeminiCvService geminiCvService;
@@ -100,6 +108,8 @@ class PostulanteControllerTest {
                 .thenReturn(new GeminiCvService.ResultadoAnalisisIa(85, "Buen candidato"));
         when(resendEmailService.notificarPostulacionRecibida(any(Postulante.class), any()))
                 .thenReturn(new ResendEmailService.ResultadoEnvioCita(true, "Enviado", null));
+        when(resendEmailService.notificarNuevaPostulacionAnalista(any(Postulante.class), any()))
+                .thenReturn(new ResendEmailService.ResultadoEnvioCita(true, "Aviso analista enviado", null));
 
         ResponseEntity<?> response = postulanteController.createPostulante(
                 "Diego Valenzuela",
@@ -107,6 +117,7 @@ class PostulanteControllerTest {
                 "+56987654321",
                 "Supervisor de Centro",
                 "Operaciones",
+                null,
                 "Experiencia en centros mar",
                 null,
                 null,
@@ -118,7 +129,7 @@ class PostulanteControllerTest {
         assertEquals("Diego Valenzuela", ((PostulanteDTO) response.getBody()).getNombre());
         verify(familiaRepository, times(1)).findByNombreIgnoreCase("Operaciones");
         verify(cargoRepository, times(1)).findByNombreIgnoreCase("Supervisor de Centro");
-        verify(postulanteRepository, times(1)).save(any(Postulante.class));
+        verify(postulanteRepository, atLeastOnce()).save(any(Postulante.class));
     }
 
     @Test
@@ -274,5 +285,31 @@ class PostulanteControllerTest {
         postulante.setCvContenido(null);
         var dlPlaceholder = postulanteController.downloadCv(100L);
         assertEquals(200, dlPlaceholder.getStatusCode().value());
+    }
+
+    @Test
+    @DisplayName("GET /api/postulantes/{id}/carpeta e /informe: Retorna expediente unificado")
+    void testCarpetaPrivadaEInforme() {
+        com.example.demo.Model.Entrevista ent = new com.example.demo.Model.Entrevista();
+        ent.setId(5L);
+        ent.setPostulante(postulante);
+        ent.setEstado("Finalizado");
+        ent.setComentarios("Apto para el cargo");
+        ent.setTranscripcionCompleta("Transcripción de entrevista");
+
+        when(postulanteRepository.findById(100L)).thenReturn(Optional.of(postulante));
+        when(postulanteRepository.findById(999L)).thenReturn(Optional.empty());
+        when(entrevistaRepository.findByPostulanteIdOrderByIdDesc(100L)).thenReturn(List.of(ent));
+        when(entrevistaRepository.findFirstByPostulanteIdOrderByIdDesc(100L)).thenReturn(Optional.of(ent));
+
+        var carpeta = postulanteController.getCarpetaPrivada(100L);
+        assertEquals(200, carpeta.getStatusCode().value());
+        assertEquals("CARP-2026-0100", carpeta.getBody().get("codigoCarpeta"));
+        assertEquals(404, postulanteController.getCarpetaPrivada(999L).getStatusCode().value());
+
+        var informe = postulanteController.downloadInformePsicolaboral(100L);
+        assertEquals(200, informe.getStatusCode().value());
+        assertTrue(new String(informe.getBody()).contains("CARP-2026-0100"));
+        assertEquals(404, postulanteController.downloadInformePsicolaboral(999L).getStatusCode().value());
     }
 }

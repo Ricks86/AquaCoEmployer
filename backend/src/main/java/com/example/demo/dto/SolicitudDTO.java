@@ -34,6 +34,7 @@ public class SolicitudDTO {
     private String modalidadCita;
     private String enlaceMeetUbicacion;
     private String googleCalendarUrl;
+    private String googleEventId;
     private Boolean correoNotificado;
     private String mensajeNotificacion;
 }
