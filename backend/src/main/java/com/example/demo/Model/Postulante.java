@@ -88,6 +88,16 @@ public class Postulante {
     @JoinColumn(name = "cargo_id", nullable = false)
     private Cargo cargo;
 
+    @ManyToOne
+    @JoinColumn(name = "oferta_id")
+    private Oferta oferta;
+
+    @Column(name = "CODIGO_CARPETA", length = 40)
+    private String codigoCarpeta;
+
+    @Column(name = "LOG_NOTIFICACIONES", length = 1000)
+    private String logNotificaciones;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Estado estado = Estado.PENDIENTE;

@@ -42,8 +42,8 @@ const LoginView = () => {
     }
   };
 
-  const rellenarCuentaDemo = () => {
-    setEmail('valeria.lagos@aquachile.com');
+  const rellenarCuentaDemo = (correoDemo = 'valeria.lagos@aquachile.com') => {
+    setEmail(correoDemo);
     setPassword('aquachile123');
     setErrorMsg('');
   };
@@ -100,20 +100,38 @@ const LoginView = () => {
               </div>
             )}
 
-            {/* Acceso rápido cuenta demo */}
-            <div className="bg-teal-50/70 border border-teal-200 rounded-lg p-3 flex items-center justify-between gap-2">
-              <div className="text-[11px] text-teal-900">
-                <span className="font-bold block">Cuenta Demo Evaluador:</span>
-                <span className="text-teal-700">valeria.lagos@aquachile.com / aquachile123</span>
+            {/* Acceso rápido cuentas demo por rol */}
+            <div className="bg-teal-50/70 border border-teal-200 rounded-lg p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-[11px] text-teal-900">
+                  <span className="font-bold block">Cuentas Demo (clave: aquachile123):</span>
+                  <span className="text-teal-700">valeria.lagos@aquachile.com</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => rellenarCuentaDemo('valeria.lagos@aquachile.com')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-teal-600 hover:bg-teal-700 text-white font-semibold text-[11px] transition-colors cursor-pointer shrink-0"
+                >
+                  <Sparkles className="w-3 h-3" />
+                  <span>Usar Demo</span>
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={rellenarCuentaDemo}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-teal-600 hover:bg-teal-700 text-white font-semibold text-[11px] transition-colors cursor-pointer shrink-0"
-              >
-                <Sparkles className="w-3 h-3" />
-                <span>Usar Demo</span>
-              </button>
+              <div className="flex flex-wrap gap-1.5 pt-1 border-t border-teal-200/70">
+                {[
+                  ['Analista', 'analista@aquachile.cl'],
+                  ['Evaluador', 'valeria.lagos@aquachile.cl'],
+                  ['Jefatura (Lectura)', 'jefatura@aquachile.cl'],
+                ].map(([label, correo]) => (
+                  <button
+                    key={correo}
+                    type="button"
+                    onClick={() => rellenarCuentaDemo(correo)}
+                    className="px-2 py-1 rounded bg-white hover:bg-teal-100 border border-teal-200 text-teal-800 text-[10px] font-semibold cursor-pointer"
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4 text-xs">

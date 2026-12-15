@@ -35,6 +35,10 @@ public class AuthController {
         }
 
         String emailNormalizado = req.getEmail().trim().toLowerCase();
+        if (!esCorreoCorporativoOPermitido(emailNormalizado)) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("message", "Solo se permiten correos corporativos @aquachile.cl (o cuentas de prueba autorizadas)."));
+        }
 
         Optional<Evaluador> existentePorEmail = evaluadorRepository.findByEmailIgnoreCase(emailNormalizado);
         if (existentePorEmail.isPresent()) {
@@ -54,6 +58,7 @@ public class AuthController {
         evaluador.setNombre(nombreLimpio);
         evaluador.setEmail(emailNormalizado);
         evaluador.setCargo(cargoLimpio);
+        evaluador.setRol(normalizarRol(req.getRol()));
         evaluador.setPassword(req.getPassword());
 
         Evaluador guardado = evaluadorRepository.save(evaluador);
@@ -94,7 +99,25 @@ public class AuthController {
                 .nombre(ev.getNombre())
                 .email(ev.getEmail())
                 .cargo(ev.getCargo() != null && !ev.getCargo().isBlank() ? ev.getCargo() : "Recursos Humanos")
+                .rol(normalizarRol(ev.getRol()))
                 .token(jwtService.generarToken(ev))
                 .build();
+    }
+
+    private boolean esCorreoCorporativoOPermitido(String email) {
+        return email.endsWith("@aquachile.cl")
+                || email.endsWith("@aquachile.com")
+                || email.endsWith("@ejemplo.com");
+    }
+
+    private String normalizarRol(String rolRaw) {
+        if (rolRaw == null || rolRaw.isBlank()) {
+            return "EVALUADOR";
+        }
+        String r = rolRaw.trim().toUpperCase();
+        if ("ANALISTA".equals(r) || "EVALUADOR".equals(r) || "JEFATURA".equals(r)) {
+            return r;
+        }
+        return "EVALUADOR";
     }
 }

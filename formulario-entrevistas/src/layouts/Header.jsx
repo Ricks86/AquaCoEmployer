@@ -1,7 +1,8 @@
-import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Waves, Globe, RefreshCw, LogOut, LogIn } from 'lucide-react';
+import React, { useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Waves, Globe, RefreshCw, LogOut, LogIn, HelpCircle } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import TutorialModal from '../components/TutorialModal';
 
 const obtenerIniciales = (nombreCompleto) => {
   if (!nombreCompleto || typeof nombreCompleto !== 'string') return 'RH';
@@ -28,6 +29,14 @@ const obtenerIniciales = (nombreCompleto) => {
 const Header = () => {
   const { backendStatus, fetchBackendData, usuarioActual, handleLogout } = useApp();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [tutorialAbierto, setTutorialAbierto] = useState(false);
+
+  const ocultarTutorial =
+    location.pathname.startsWith('/entrevistados') ||
+    location.pathname.startsWith('/detalle-entrevista') ||
+    location.pathname.startsWith('/nueva-solicitud') ||
+    location.pathname.startsWith('/solicitudes/nueva');
 
   const onCerrarSesion = () => {
     handleLogout();
@@ -77,9 +86,23 @@ const Header = () => {
           <RefreshCw className={`w-3 h-3 ml-0.5 text-slate-400 ${backendStatus.checking ? 'animate-spin' : ''}`} />
         </button>
 
+        {/* Tutorial guiado (oculto en vistas de solo lectura o flujo simple) */}
+        {!ocultarTutorial && (
+          <button
+            type="button"
+            data-tour="header-tutorial"
+            onClick={() => setTutorialAbierto(true)}
+            className="bg-white/10 text-slate-200 hover:bg-white/20 hover:text-white border border-white/20 px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+          >
+            <HelpCircle className="w-3.5 h-3.5 text-teal-300" />
+            <span className="hidden sm:inline">Iniciar Tutorial</span>
+          </button>
+        )}
+
         {/* Acceso rápido a la vista pública de postulantes */}
         <Link
           to="/postular"
+          data-tour="header-portal"
           className="bg-white/10 text-slate-200 hover:bg-white/20 hover:text-white border border-white/20 px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
         >
           <Globe className="w-3.5 h-3.5" />
@@ -90,7 +113,14 @@ const Header = () => {
         {usuarioActual ? (
           <div className="flex items-center gap-2.5 pl-2 border-l border-slate-700">
             <div className="text-right text-[11px] hidden sm:block">
-              <span className="font-semibold block text-slate-100">{usuarioActual.nombre}</span>
+              <span className="font-semibold block text-slate-100">
+                {usuarioActual.nombre}
+                {usuarioActual.rol && (
+                  <span className="ml-1.5 px-1.5 py-0.5 rounded bg-teal-500/20 text-teal-300 text-[9px] font-bold uppercase">
+                    {usuarioActual.rol === 'JEFATURA' ? 'JEFATURA · LECTURA' : usuarioActual.rol}
+                  </span>
+                )}
+              </span>
               <span className="text-slate-400 text-[10px]">{usuarioActual.cargo || 'Recursos Humanos'}</span>
             </div>
             <div className="w-8 h-8 rounded-full bg-sky-400 text-slate-900 flex items-center justify-center font-bold text-xs shadow-inner">
@@ -116,6 +146,7 @@ const Header = () => {
           </Link>
         )}
       </div>
+      <TutorialModal abierto={tutorialAbierto} onCerrar={() => setTutorialAbierto(false)} />
     </header>
   );
 };

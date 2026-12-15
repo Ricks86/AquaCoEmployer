@@ -32,6 +32,7 @@ gemini:
 resend:
   api-key: ${RESEND_API_KEY:}
   from-email: ${RESEND_FROM_EMAIL:AquaChile RRHH <onboarding@resend.dev>}
+  analyst-email: ${RESEND_ANALYST_EMAIL:analista@aquachile.cl}
 
 integracion:
   power-automate:
@@ -40,4 +41,4 @@ integracion:
 jwt:
   secret: ${JWT_SECRET:aquachile-sac-jwt-secret-key-2026-min-32-chars}
   expiration-ms: ${JWT_EXPIRATION_MS:86400000}
-  enforce: ${JWT_ENFORCE:false}
+  enforce: ${JWT_ENFORCE:true}

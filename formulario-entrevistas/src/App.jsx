@@ -12,6 +12,7 @@ import GuiaEntrevistaView from './views/GuiaEntrevistaView';
 import PostulantesEntrevistadosView from './views/PostulantesEntrevistadosView';
 import DetalleEntrevistaView from './views/DetalleEntrevistaView';
 import AgendaCitasView from './views/AgendaCitasView';
+import GestionOfertasView from './views/GestionOfertasView';
 import LoginView from './views/LoginView';
 import RegistroView from './views/RegistroView';
 
@@ -23,6 +24,18 @@ const RutaProtegidaRRHH = () => {
   const { usuarioActual } = useApp();
   if (!usuarioActual) {
     return <Navigate to="/login" replace />;
+  }
+  return <Outlet />;
+};
+
+/**
+ * Guardia por rol para restringir pantallas operativas (ej. Nueva Solicitud y Guía de Entrevista).
+ */
+const RutaPorRol = ({ rolesPermitidos }) => {
+  const { usuarioActual } = useApp();
+  const rol = (usuarioActual?.rol || 'EVALUADOR').toUpperCase();
+  if (!rolesPermitidos.includes(rol)) {
+    return <Navigate to="/" replace />;
   }
   return <Outlet />;
 };
@@ -78,19 +91,30 @@ function App() {
           <Route element={<RutaProtegidaRRHH />}>
             {/* Grupo 1: Dashboard y Postulantes */}
             <Route index element={<DashboardView />} />
+            <Route element={<RutaPorRol rolesPermitidos={['JEFATURA', 'ANALISTA']} />}>
+              <Route path="ofertas" element={<GestionOfertasView />} />
+            </Route>
             <Route path="postulantes" element={<PostulantesView />} />
 
             {/* Grupo 2: Solicitudes y Evaluaciones Psicolaborales */}
             <Route path="solicitudes" element={<ListadoSolicitudesView />} />
-            <Route path="solicitudes/nueva" element={<NuevaSolicitudView />} />
-            <Route path="solicitudes/:id" element={<DetalleEvaluacionView />} />
-            <Route path="nueva-solicitud" element={<NuevaSolicitudView />} />
-            <Route path="agenda" element={<AgendaCitasView />} />
-            <Route path="evaluacion" element={<DetalleEvaluacionView />} />
-            <Route path="evaluacion/:id" element={<DetalleEvaluacionView />} />
 
-            {/* Grupo 3 (Sprint 3): Asistencia de Entrevistas y Resultados */}
-            <Route path="guia-entrevista" element={<GuiaEntrevistaView />} />
+            {/* Detalle Evaluación (Evaluador y Jefatura en solo lectura) */}
+            <Route element={<RutaPorRol rolesPermitidos={['EVALUADOR', 'JEFATURA']} />}>
+              <Route path="solicitudes/:id" element={<DetalleEvaluacionView />} />
+              <Route path="evaluacion" element={<DetalleEvaluacionView />} />
+              <Route path="evaluacion/:id" element={<DetalleEvaluacionView />} />
+            </Route>
+
+            {/* Rutas exclusivas de Evaluador (solicitudes, agenda y entrevista en vivo) */}
+            <Route element={<RutaPorRol rolesPermitidos={['EVALUADOR']} />}>
+              <Route path="solicitudes/nueva" element={<NuevaSolicitudView />} />
+              <Route path="nueva-solicitud" element={<NuevaSolicitudView />} />
+              <Route path="agenda" element={<AgendaCitasView />} />
+              <Route path="guia-entrevista" element={<GuiaEntrevistaView />} />
+            </Route>
+
+            {/* Grupo 3 (Sprint 3): Resultados de Entrevistas */}
             <Route path="entrevistados" element={<PostulantesEntrevistadosView />} />
             <Route path="detalle-entrevista" element={<DetalleEntrevistaView />} />
             <Route path="detalle-entrevista/:id" element={<DetalleEntrevistaView />} />

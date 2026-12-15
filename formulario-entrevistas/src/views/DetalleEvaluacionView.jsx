@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { ArrowLeft, UserCheck, ClipboardCheck, Download, Save, Calendar, ExternalLink } from 'lucide-react';
+import { ArrowLeft, UserCheck, ClipboardCheck, Download, Save, Calendar, ExternalLink, FolderLock } from 'lucide-react';
 import StatusBadge from '../components/StatusBadge';
+import CarpetaPrivadaModal from '../components/CarpetaPrivadaModal';
 import { useApp } from '../context/AppContext';
 import { formatearFechaHoraCita } from '../agendaCitas';
 import { enviarCorreo } from '../services/resendService';
@@ -26,7 +27,9 @@ const DetalleEvaluacionView = () => {
     handleDescargarCv,
     setSelectedSolicitudId,
     backendStatus,
+    usuarioActual,
   } = useApp();
+  const esJefatura = usuarioActual?.rol === 'JEFATURA';
 
   // Buscar la solicitud correspondiente según el id numérico o con prefijo "SOL-"
   const solicitud = solicitudes.find(
@@ -51,6 +54,7 @@ const normalizarEstadoSelect = (estadoRaw) => {
 };
   // Estados locales del formulario de evaluación
   const [estado, setEstado] = useState('Por agendar');
+  const [mostrarCarpeta, setMostrarCarpeta] = useState(false);
   const [fechaEval, setFechaEval] = useState(new Date().toISOString().split('T')[0]);
   const [comentarios, setComentarios] = useState('');
   const [criterioCompetencias, setCriterioCompetencias] = useState(false);
@@ -292,6 +296,19 @@ const normalizarEstadoSelect = (estadoRaw) => {
               {postulante?.sharePointCvUrl && <ExternalLink className="w-3 h-3 text-slate-500" />}
             </button>
 
+            {postulante && (
+              <button
+                type="button"
+                onClick={() => setMostrarCarpeta(true)}
+                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-md text-teal-800 font-semibold text-xs transition-colors cursor-pointer mt-2"
+              >
+                <FolderLock className="w-3.5 h-3.5 text-teal-700" />
+                <span>
+                  Carpeta Privada ({postulante.codigoCarpeta || `CARP-2026-${String(postulante.id || '0').padStart(4, '0')}`})
+                </span>
+              </button>
+            )}
+
             {/* Enlaces de SharePoint / Microsoft Forms */}
             {(postulante?.sharePointFolderUrl ||
               postulante?.sharePointPautaUrl ||
@@ -431,10 +448,16 @@ const normalizarEstadoSelect = (estadoRaw) => {
               </div>
             </div>
 
+            {esJefatura && (
+              <div className="mb-3 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] text-amber-800 font-medium">
+                Modo Jefatura (Solo Lectura): puedes consultar la evaluación pero no modificar el dictamen.
+              </div>
+            )}
+
             {/* Botón Guardar */}
             <button
               type="submit"
-              disabled={isSaving}
+              disabled={isSaving || esJefatura}
               className="w-full inline-flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs px-4 py-2.5 rounded-md transition-colors cursor-pointer shadow-xs disabled:opacity-50"
             >
               <Save className="w-4 h-4" />
@@ -443,6 +466,13 @@ const normalizarEstadoSelect = (estadoRaw) => {
           </form>
         </div>
       </div>
+
+      {mostrarCarpeta && postulante && (
+        <CarpetaPrivadaModal
+          postulante={postulante}
+          onClose={() => setMostrarCarpeta(false)}
+        />
+      )}
     </div>
   );
 };

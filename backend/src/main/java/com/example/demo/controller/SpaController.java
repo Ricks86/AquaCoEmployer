@@ -10,6 +10,7 @@ public class SpaController {
             "/login",
             "/registro",
             "/agenda",
+            "/ofertas",
             "/postulantes",
             "/solicitudes",
             "/solicitudes/**",

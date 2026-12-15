@@ -40,11 +40,14 @@ public class JwtService {
                     "alg", "HS256",
                     "typ", "JWT"
             ));
+            String rolNormalizado = (evaluador.getRol() != null && !evaluador.getRol().isBlank())
+                    ? evaluador.getRol().trim().toUpperCase()
+                    : "EVALUADOR";
             String payloadJson = objectMapper.writeValueAsString(Map.of(
                     "sub", evaluador.getEmail() != null ? evaluador.getEmail() : String.valueOf(evaluador.getId()),
                     "uid", evaluador.getId() != null ? evaluador.getId() : 0L,
                     "nombre", evaluador.getNombre() != null ? evaluador.getNombre() : "Evaluador",
-                    "rol", "RRHH",
+                    "rol", rolNormalizado,
                     "iat", nowSec,
                     "exp", expSec
             ));
@@ -61,6 +64,15 @@ public class JwtService {
     }
 
     public String validarYObtenerSubject(String token) {
+        JsonNode payload = validarYObtenerClaims(token);
+        if (payload == null) {
+            return null;
+        }
+        String sub = payload.path("sub").asText("");
+        return sub.isBlank() ? null : sub;
+    }
+
+    public JsonNode validarYObtenerClaims(String token) {
         if (token == null || token.isBlank()) {
             return null;
         }
@@ -84,8 +96,7 @@ public class JwtService {
             if (exp <= nowSec) {
                 return null;
             }
-            String sub = payload.path("sub").asText("");
-            return sub.isBlank() ? null : sub;
+            return payload;
         } catch (Exception e) {
             return null;
         }

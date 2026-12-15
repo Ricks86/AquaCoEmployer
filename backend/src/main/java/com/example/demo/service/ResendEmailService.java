@@ -38,6 +38,9 @@ public class ResendEmailService {
     @Value("${resend.from-email:AquaChile RRHH <onboarding@resend.dev>}")
     private String fromEmail;
 
+    @Value("${resend.analyst-email:analista@aquachile.cl}")
+    private String analystEmail;
+
     private static final DateTimeFormatter GCAL_FORMAT = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss");
     private static final DateTimeFormatter LEGIBLE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy 'a las' HH:mm 'hrs'");
 
@@ -174,6 +177,43 @@ public class ResendEmailService {
                 "Postulación guardada. Configura RESEND_API_KEY para notificar por correo al candidato.",
                 "Postulación guardada sin correo electrónico del candidato.",
                 "Confirmación de postulación enviada vía Resend a " + destinatario
+        );
+    }
+
+    /**
+     * Notifica al Analista de Selección cuando ingresa una nueva postulación al portal.
+     */
+    public ResultadoEnvioCita notificarNuevaPostulacionAnalista(Postulante postulante, String resendApiKeyHeader) {
+        if (postulante == null) {
+            return new ResultadoEnvioCita(false, "Postulante nulo.", null);
+        }
+        String destinatario = analystEmail != null ? analystEmail.trim() : "";
+        String nombre = postulante.getNombre() != null ? postulante.getNombre() : "Candidato/a";
+        String cargo = postulante.getCargo() != null ? postulante.getCargo().getNombre() : "Sin cargo";
+        String carpeta = postulante.getCodigoCarpeta() != null ? postulante.getCodigoCarpeta() : "Pendiente";
+        String oferta = postulante.getOferta() != null ? postulante.getOferta().getTitulo() : "Postulación espontánea";
+        String puntaje = postulante.getPuntajeIa() != null ? postulante.getPuntajeIa() + "/100" : "Sin evaluar";
+
+        String cuerpo = "<p>Estimado/a Analista de Selección,</p>" +
+                "<p>Se ha registrado una nueva postulación en el portal <strong>AquaCoEmployer</strong>:</p>" +
+                "<div style='background:#f0fdfa;border:1px solid #99f6e4;border-radius:8px;padding:16px;margin:18px 0;'>" +
+                "<p style='margin:4px 0;'><strong>Carpeta Privada:</strong> " + escapeHtml(carpeta) + "</p>" +
+                "<p style='margin:4px 0;'><strong>Postulante:</strong> " + escapeHtml(nombre) + " (" + escapeHtml(postulante.getEmail() != null ? postulante.getEmail() : "sin correo") + ")</p>" +
+                "<p style='margin:4px 0;'><strong>Cargo / Oferta:</strong> " + escapeHtml(cargo) + " — " + escapeHtml(oferta) + "</p>" +
+                "<p style='margin:4px 0;'><strong>Pre-evaluación IA:</strong> " + escapeHtml(puntaje) + "</p>" +
+                "</div>" +
+                "<p>Ingresa al sistema interno para revisar su CV y carpeta privada.</p>";
+
+        String html = envolverHtmlCorporativo("Nueva Postulación Recibida — " + carpeta, cuerpo);
+        return enviarCorreoHtml(
+                resendApiKeyHeader,
+                destinatario,
+                "[AquaChile] Nueva postulación (" + carpeta + ") — " + nombre,
+                html,
+                null,
+                "Postulación registrada. Configura RESEND_API_KEY para notificar al analista.",
+                "Sin correo de analista configurado (resend.analyst-email).",
+                "Aviso al analista enviado vía Resend a " + destinatario
         );
     }
 

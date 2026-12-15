@@ -22,6 +22,7 @@ public class DataInitializer implements CommandLineRunner {
     private final PostulanteRepository postulanteRepository;
     private final EntrevistaRepository entrevistaRepository;
     private final PreguntaBancoRepository preguntaBancoRepository;
+    private final OfertaRepository ofertaRepository;
 
     @Override
     @Transactional
@@ -42,23 +43,29 @@ public class DataInitializer implements CommandLineRunner {
         Cargo cargoAudit = getOrCreateCargo("Auditor Interno de Costos", famFin);
         Cargo cargoKam = getOrCreateCargo("Key Account Manager Salmón Fresh", famVentas);
 
-        // 3. Evaluador
+        // 3. Evaluadores y Roles Corporativos (@aquachile.cl)
         Evaluador evaluador = evaluadorRepository.findByNombreIgnoreCase("Psic. Valeria Lagos")
                 .orElseGet(() -> {
                     Evaluador ev = new Evaluador();
                     ev.setNombre("Psic. Valeria Lagos");
                     ev.setEmail("valeria.lagos@aquachile.com");
                     ev.setCargo("Psicóloga Laboral");
+                    ev.setRol("EVALUADOR");
                     ev.setPassword("aquachile123");
                     return evaluadorRepository.save(ev);
                 });
 
-        if (evaluador.getEmail() == null || evaluador.getPassword() == null) {
+        if (evaluador.getEmail() == null || evaluador.getPassword() == null || evaluador.getRol() == null) {
             evaluador.setEmail("valeria.lagos@aquachile.com");
             evaluador.setCargo("Psicóloga Laboral");
+            evaluador.setRol("EVALUADOR");
             evaluador.setPassword("aquachile123");
             evaluador = evaluadorRepository.save(evaluador);
         }
+
+        ensureCuentaRol("Analista Selección AquaChile", "analista@aquachile.cl", "Analista de Selección", "ANALISTA");
+        ensureCuentaRol("Psic. Valeria Lagos (CL)", "valeria.lagos@aquachile.cl", "Psicóloga Laboral", "EVALUADOR");
+        ensureCuentaRol("Jefatura Personas AquaChile", "jefatura@aquachile.cl", "Jefatura de Selección (Solo Lectura)", "JEFATURA");
 
         // 4. Postulantes iniciales si la tabla está vacía
         if (postulanteRepository.count() == 0) {
@@ -89,6 +96,35 @@ public class DataInitializer implements CommandLineRunner {
         } else {
             log.info("La base de datos ya contiene postulantes. Verificando CVs de prueba faltantes...");
             rellenarCvsDePruebaFaltantes();
+        }
+
+        // 5b. Ofertas laborales si la tabla está vacía
+        if (ofertaRepository.count() == 0) {
+            log.info("Sembrando ofertas laborales iniciales en Oracle DB...");
+            createOferta("Desarrollador Full Stack Senior", famTi, "Puerto Montt / Híbrido", "Híbrida",
+                    "2026-11-20", "2026-12-31", 2,
+                    "Ingeniería en Informática o afín, 4+ años en React, Java Spring Boot y SQL/Oracle.",
+                    "Diseñar y mantener plataformas internas de gestión operativa y selección.",
+                    "Seguro complementario de salud, bono anual por desempeño, teletrabajo híbrido.",
+                    "$2.400.000 - $2.900.000 CLP", "PUBLICADA");
+            createOferta("Supervisor de Centro de Cultivo", famOps, "Región de Aysén (Puerto Cisnes)", "Presencial (Turnos 14x14)",
+                    "2026-11-22", "2026-12-28", 1,
+                    "Ingeniería en Acuicultura o Pesquera, licencia de patrón de nave menor, 3+ años en centros mar.",
+                    "Supervisar operación de jaulas, bioseguridad, alimentación y liderazgo de turnos.",
+                    "Traslados y alojamiento en centro, bono de zona extrema, seguro de vida.",
+                    "$2.100.000 - $2.600.000 CLP", "PUBLICADA");
+            createOferta("Analista de Clima y Cultura", famRrhh, "Puerto Varas", "Presencial / Mixta",
+                    "2026-11-25", "2026-12-30", 1,
+                    "Psicólogo/a Organizacional con experiencia en encuestas de clima, Zulliger y entrevistas por competencias.",
+                    "Gestionar evaluaciones psicolaborales y programas de bienestar en plantas.",
+                    "Horario flexible, bono de colación y movilización, capacitación continua.",
+                    "$1.600.000 - $1.950.000 CLP", "PUBLICADA");
+            createOferta("Auditor Interno de Costos", famFin, "Puerto Montt", "Presencial",
+                    "2026-12-01", "2027-01-15", 1,
+                    "Contador Auditor con manejo de SAP FI/CO y control de costos productivos.",
+                    "Auditar centros de costo productivos y elaborar reportes de desviaciones.",
+                    "Seguro complementario, aguinaldos corporativos, bono por metas.",
+                    "$1.850.000 - $2.250.000 CLP", "BORRADOR");
         }
 
         // 6. Banco de preguntas psicolaborales y técnicas si la tabla está vacía
@@ -197,7 +233,43 @@ public class DataInitializer implements CommandLineRunner {
                 postulanteRepository.save(p);
                 log.info("CV PDF de prueba generado en Oracle DB para postulante ID {} ({})", p.getId(), p.getNombre());
             }
+            if (p.getCodigoCarpeta() == null || p.getCodigoCarpeta().isBlank()) {
+                p.setCodigoCarpeta(String.format("CARP-2026-%04d", p.getId()));
+                postulanteRepository.save(p);
+            }
         }
+    }
+
+    private void ensureCuentaRol(String nombre, String email, String cargo, String rol) {
+        evaluadorRepository.findByEmailIgnoreCase(email).orElseGet(() -> {
+            Evaluador ev = new Evaluador();
+            ev.setNombre(nombre);
+            ev.setEmail(email);
+            ev.setCargo(cargo);
+            ev.setRol(rol);
+            ev.setPassword("aquachile123");
+            return evaluadorRepository.save(ev);
+        });
+    }
+
+    private void createOferta(String titulo, Familia familia, String ubicacion, String modalidad,
+                              String fechaPub, String fechaCierre, int vacantes,
+                              String requisitos, String funciones, String beneficios,
+                              String rango, String estado) {
+        Oferta o = new Oferta();
+        o.setTitulo(titulo);
+        o.setFamilia(familia);
+        o.setUbicacion(ubicacion);
+        o.setModalidad(modalidad);
+        o.setFechaPublicacion(fechaPub);
+        o.setFechaCierre(fechaCierre);
+        o.setVacantes(vacantes);
+        o.setRequisitos(requisitos);
+        o.setFunciones(funciones);
+        o.setBeneficios(beneficios);
+        o.setRangoSalarial(rango);
+        o.setEstado(estado);
+        ofertaRepository.save(o);
     }
 
     private void createEntrevista(Postulante postulante, Evaluador evaluador, String estado, String fecha, String fechaEval, String comentarios, boolean c1, boolean c2, boolean c3, boolean c4) {

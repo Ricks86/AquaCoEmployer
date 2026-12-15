@@ -117,6 +117,10 @@ class ResendEmailServiceTest {
         ResendEmailService.ResultadoEnvioCita resPost = service.notificarPostulacionRecibida(postulante, "re_test_123");
         assertTrue(resPost.correoEnviado());
 
+        ReflectionTestUtils.setField(service, "analystEmail", "analista@aquachile.cl");
+        ResendEmailService.ResultadoEnvioCita resAnalista = service.notificarNuevaPostulacionAnalista(postulante, "re_test_123");
+        assertTrue(resAnalista.correoEnviado());
+
         HttpResponse<String> errResp = mock(HttpResponse.class);
         when(errResp.statusCode()).thenReturn(422);
         when(errResp.body()).thenReturn("{\"message\":\"invalid\"}");

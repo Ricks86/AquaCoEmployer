@@ -115,6 +115,9 @@ public class SolicitudController {
         );
 
         entrevista.setGoogleCalendarUrl(resultadoEnvio.googleCalendarUrl());
+        if (entrevista.getGoogleEventId() == null || entrevista.getGoogleEventId().isBlank()) {
+            entrevista.setGoogleEventId("GCAL-AQUACHILE-" + numericId);
+        }
         entrevista.setCorreoNotificado(resultadoEnvio.correoEnviado());
 
         Entrevista actualizada = entrevistaRepository.save(entrevista);
@@ -212,6 +215,7 @@ public class SolicitudController {
                 .modalidadCita(e.getModalidadCita())
                 .enlaceMeetUbicacion(e.getEnlaceMeetUbicacion())
                 .googleCalendarUrl(e.getGoogleCalendarUrl())
+                .googleEventId(e.getGoogleEventId())
                 .correoNotificado(e.getCorreoNotificado() != null ? e.getCorreoNotificado() : false)
                 .mensajeNotificacion(mensajeNotificacion)
                 .build();

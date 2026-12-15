@@ -53,5 +53,33 @@ class JwtAuthFilterTest {
         filter.doFilter(reqOk, respOk, chain);
         assertEquals(200, respOk.getStatus());
         assertEquals("valeria@aquachile.com", reqOk.getAttribute("jwtSubject"));
+
+        // Ruta pública de ofertas -> pasa sin token
+        MockHttpServletRequest reqOfertas = new MockHttpServletRequest("GET", "/api/ofertas/publicas");
+        reqOfertas.setServletPath("/api/ofertas/publicas");
+        MockHttpServletResponse respOfertas = new MockHttpServletResponse();
+        filter.doFilter(reqOfertas, respOfertas, chain);
+        assertEquals(200, respOfertas.getStatus());
+
+        // Rol JEFATURA puede gestionar ofertas (200) pero recibe 403 en evaluaciones/solicitudes
+        Evaluador jef = new Evaluador();
+        jef.setId(2L);
+        jef.setEmail("jefatura@aquachile.cl");
+        jef.setRol("JEFATURA");
+        String tokenJef = jwtService.generarToken(jef);
+
+        MockHttpServletRequest reqJefOferta = new MockHttpServletRequest("POST", "/api/ofertas");
+        reqJefOferta.setServletPath("/api/ofertas");
+        reqJefOferta.addHeader("Authorization", "Bearer " + tokenJef);
+        MockHttpServletResponse respJefOferta = new MockHttpServletResponse();
+        filter.doFilter(reqJefOferta, respJefOferta, chain);
+        assertEquals(200, respJefOferta.getStatus());
+
+        MockHttpServletRequest reqJefWrite = new MockHttpServletRequest("POST", "/api/solicitudes");
+        reqJefWrite.setServletPath("/api/solicitudes");
+        reqJefWrite.addHeader("Authorization", "Bearer " + tokenJef);
+        MockHttpServletResponse respJefWrite = new MockHttpServletResponse();
+        filter.doFilter(reqJefWrite, respJefWrite, chain);
+        assertEquals(403, respJefWrite.getStatus());
     }
 }

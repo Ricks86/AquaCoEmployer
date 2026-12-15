@@ -534,7 +534,7 @@ const GuiaEntrevistaView = () => {
         {/* Controles de Inicio / Fin de Sesión y Mezclador */}
         <div className="flex items-center flex-wrap gap-3">
           {/* Checkbox mezclador de pestaña Meet */}
-          <label className="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer select-none bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200">
+          <label data-tour="guia-meet" className="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer select-none bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200">
             <input
               type="checkbox"
               checked={capturarMeet}
@@ -551,6 +551,7 @@ const GuiaEntrevistaView = () => {
           {/* Botón Iniciar / Finalizar Entrevista */}
           {!entrevistaIniciada ? (
             <button
+              data-tour="guia-iniciar"
               onClick={handleIniciarEntrevista}
               disabled={iniciandoAudio || !postulanteSeleccionado}
               className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 disabled:bg-slate-300 rounded-lg shadow-xs transition-colors cursor-pointer"
@@ -579,6 +580,7 @@ const GuiaEntrevistaView = () => {
 
           {postulanteSeleccionado && (
             <button
+              data-tour="guia-cv"
               onClick={() => handleDescargarCv(postulanteSeleccionado.id)}
               className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold text-teal-700 bg-teal-50 border border-teal-200 rounded-lg hover:bg-teal-100 transition-colors cursor-pointer"
               title="Descargar o ver CV del candidato"
@@ -590,6 +592,7 @@ const GuiaEntrevistaView = () => {
 
           {/* Selector de candidato (solo cuando la entrevista no ha iniciado) */}
           <select
+            data-tour="guia-candidato"
             value={postulanteActivoId || ''}
             onChange={(e) => setPostulanteActivoId(e.target.value)}
             disabled={entrevistaIniciada}
@@ -648,7 +651,7 @@ const GuiaEntrevistaView = () => {
                       : 'text-slate-400'
                   }`}
                 />
-                <h3 className="text-sm font-bold text-slate-800">
+                <h3 data-tour="guia-transcripcion" className="text-sm font-bold text-slate-800">
                   Transcripción Diarizada en Tiempo Real
                 </h3>
               </div>
@@ -737,6 +740,7 @@ const GuiaEntrevistaView = () => {
                 </div>
               ) : (
                 <button
+                  data-tour="guia-subir"
                   onClick={handleTerminarYSubir}
                   disabled={!preguntaSeleccionada || grabandoPregunta}
                   className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg transition-colors shrink-0 shadow-xs ${
@@ -852,7 +856,7 @@ const GuiaEntrevistaView = () => {
         {/* COLUMNA DERECHA (lg:col-span-5, Banco de Preguntas)           */}
         {/* ------------------------------------------------------------ */}
         <div className="lg:col-span-5 flex flex-col space-y-4">
-          <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-5 flex flex-col flex-1">
+          <div data-tour="guia-banco" className="bg-white border border-gray-200 rounded-xl shadow-sm p-5 flex flex-col flex-1">
             {/* Cabecera con filtros */}
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">

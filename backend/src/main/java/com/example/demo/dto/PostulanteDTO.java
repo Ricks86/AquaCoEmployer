@@ -20,6 +20,10 @@ public class PostulanteDTO {
     private String familia;
     private String fecha;
     private String cv;
+    private String codigoCarpeta;
+    private String logNotificaciones;
+    private Long ofertaId;
+    private String ofertaTitulo;
     private String observaciones;
     private String reclutador;
     private String origenCandidato;

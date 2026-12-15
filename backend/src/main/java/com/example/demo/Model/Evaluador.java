@@ -23,6 +23,9 @@ public class Evaluador {
 
     private String cargo;
 
+    @Column(length = 30)
+    private String rol = "EVALUADOR";
+
     private String password;
 
     @OneToMany(mappedBy = "evaluador", cascade = CascadeType.ALL)
